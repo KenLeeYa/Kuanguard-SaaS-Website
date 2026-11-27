@@ -3,6 +3,8 @@ import type { NextConfig } from "next";
 const nextConfig: NextConfig = {
   output: process.env.VERCEL ? undefined : "standalone",
   poweredByHeader: false,
+  experimental: !process.env.VERCEL && process.env.DEPLOYMENT_SURFACE === "local"
+    ? { proxyClientMaxBodySize: 92000000 } : {},
   async rewrites() {
     if (process.env.KUANGUARD_WEBSITE_ONLY === "true") return [];
     const api = process.env.API_INTERNAL_URL || "http://127.0.0.1:8180";

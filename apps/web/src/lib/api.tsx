@@ -1,5 +1,6 @@
 "use client";
 
+import { timestamp } from "./datetime";
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 
 export type Row = Record<string, any>;
@@ -38,6 +39,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 }
 export const useSession = () => useContext(SessionContext);
 export function useResource<T = Row>(path: string | null) {
+  const { session } = useSession();
+  const scope = `${session?.tenant.id}:${session?.user.id}:${session?.delegated}:${session?.csrf_token}`;
   const [data, setData] = useState<T | null>(null);
   const [loading, setLoading] = useState(!!path);
   const [error, setError] = useState<Error | null>(null);
@@ -46,9 +49,9 @@ export function useResource<T = Row>(path: string | null) {
     setData(null); setError(null);
     if (!path) { setLoading(false); return; }
     const controller = new AbortController(); setLoading(true);
-    request<T>(path, { signal: controller.signal }).then(setData).catch(e => { if (e.name !== "AbortError") setError(e); }).finally(() => { if (!controller.signal.aborted) setLoading(false); });
+    request<T>(path, { signal: controller.signal }).then(value => { if (!controller.signal.aborted) setData(value); }).catch(e => { if (e.name !== "AbortError") setError(e); }).finally(() => { if (!controller.signal.aborted) setLoading(false); });
     return () => controller.abort();
-  }, [path, version]);
+  }, [path, version, scope]);
   return { data, loading, error, reload: () => setVersion(v => v + 1) };
 }
 export function useMutation() {
@@ -58,22 +61,33 @@ export function useMutation() {
   const [result, setResult] = useState<Row | null>(null);
   const retry = useRef<{ signature: string; key: string } | null>(null);
   const inFlight = useRef(false);
+  const scope = `${session?.tenant.id}:${session?.user.id}:${session?.delegated}:${session?.csrf_token}`;
+  const currentScope = useRef(scope); currentScope.current = scope;
+  const mounted = useRef(true);
+  useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
+  useEffect(() => { retry.current = null; inFlight.current = false; setPending(false); setError(null); setResult(null); }, [scope]);
   async function mutate(path: string, body: unknown = {}, method = "POST") {
     if (inFlight.current) return null;
     inFlight.current = true; setPending(true); setError(null); setResult(null);
-    const signature = `${method}:${path}:${JSON.stringify(body)}`;
+    const form = typeof document !== "undefined" ? document.activeElement?.closest("form") : null;
+    const formState = (status: string) => { if (form) window.dispatchEvent(new CustomEvent("kuanguard:form-state", { detail: { form, status } })); };
+    formState("saving");
+    const originScope = scope;
+    const current = () => mounted.current && currentScope.current === originScope;
+    const signature = `${scope}:${method}:${path}:${JSON.stringify(body)}`;
     if (retry.current?.signature !== signature) retry.current = { signature, key: crypto.randomUUID() };
     try {
       const value = await request(path, { method, body, csrf: session?.csrf_token, key: retry.current.key });
-      setResult(value); retry.current = null; return value;
-    } catch (e) { setError(e as Error); return null; }
-    finally { inFlight.current = false; setPending(false); }
+      if (!current()) return null;
+      setResult(value); retry.current = null; formState("saved"); return value;
+    } catch (e) { if (current()) { setError(e as Error); formState(e instanceof ApiError && e.status === 409 && /VERSION|STALE|CONCURRENT|CHANGED/.test(e.code) ? "conflict" : "dirty"); } return null; }
+    finally { if (current()) { inFlight.current = false; setPending(false); } }
   }
   return { mutate, pending, error, result, clear: () => { setError(null); setResult(null); } };
 }
 export const items = (data: any): Row[] => Array.isArray(data) ? data : Array.isArray(data?.items) ? data.items : [];
-export const dateTime = (value: unknown) => value && Number.isFinite(new Date(String(value)).getTime()) ? new Intl.DateTimeFormat("zh-TW", { timeZone: "Asia/Taipei", dateStyle: "medium", timeStyle: "short", hour12: false }).format(new Date(String(value))) : "尚未安排";
-export const dateOnly = (value: unknown) => value && Number.isFinite(new Date(String(value)).getTime()) ? new Intl.DateTimeFormat("zh-TW", { timeZone: "Asia/Taipei", dateStyle: "medium" }).format(new Date(String(value))) : "—";
+export const dateTime = (value: unknown) => value && Number.isFinite(timestamp(value).getTime()) ? new Intl.DateTimeFormat("zh-TW", { timeZone: "Asia/Taipei", dateStyle: "medium", timeStyle: "short", hour12: false }).format(timestamp(value)) : "尚未安排";
+export const dateOnly = (value: unknown) => value && Number.isFinite(timestamp(value).getTime()) ? new Intl.DateTimeFormat("zh-TW", { timeZone: "Asia/Taipei", dateStyle: "medium" }).format(timestamp(value)) : "—";
 const dirtyForms = new Set<symbol>();
 export function confirmFormNavigation() { return dirtyForms.size === 0 || window.confirm("目前有尚未儲存或發生衝突的輸入，離開後可能遺失此頁變更。確定離開？"); }
 export function useDirtyForm(dirty: boolean) {

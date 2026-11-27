@@ -3,6 +3,9 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import vm from "node:vm";
 import ts from "typescript";
+import { createRequire } from "node:module";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 
 function surface(env) {
   const source = fs.readFileSync(new URL("../src/lib/surface.ts", import.meta.url), "utf8");
@@ -35,4 +38,16 @@ test("primary body and actionable text token pairs meet AA normal text contrast"
   for (const [name, foreground, background] of [["body", "172B4D", "FFFFFF"], ["muted", "52657B", "FFFFFF"], ["action", "FFFFFF", "0F766E"], ["hero", "B3C4D2", "0B1F33"], ["hero accent", "7DDDC1", "0B1F33"], ["error", "9A2E3E", "FFF2F4"]]) {
     assert.ok(contrast(foreground, background) >= 4.5, `${name} contrast below 4.5:1`);
   }
+});
+
+test("an error retry inside a form cannot submit that form", () => {
+  const require = createRequire(import.meta.url);
+  const source = fs.readFileSync(new URL("../src/components/ui.tsx", import.meta.url), "utf8");
+  const js = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.ReactJSX } }).outputText;
+  const sandbox = { exports: {}, require: name => name === "@/lib/api" ? { ApiError: class extends Error {} } : name === "./guarded-link" ? { default: "a" } : require(name) };
+  vm.runInNewContext(js, sandbox);
+  const html = renderToStaticMarkup(createElement("form", null, createElement(sandbox.exports.ErrorState, { error: new Error("source offline"), retry: () => {} })));
+  const button = html.match(/<button\b[^>]*>/)?.[0];
+  assert.ok(button, "retry action must remain available");
+  assert.match(button, /type="button"/, "HTML defaults an untyped form button to submit");
 });
