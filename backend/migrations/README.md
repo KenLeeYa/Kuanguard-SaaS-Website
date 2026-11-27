@@ -22,6 +22,22 @@ Incremental revisions preserve existing rows and completed jobs:
 - `0009_project_execution`: task sidecars/dependencies, meeting decisions, costs and explicit dispatch resources.
 - `0010_tenant_lifecycle`: reviewed offboarding plans and privileged erasure receipts (no runtime grants on receipts).
 - `0011_20260910_partner_platform`: additive Partner ownership, individual delegation, identity routing, credits, branding/domains, feature flags and audit; existing customer service tables and data are retained.
+- `0012_report_templates`: tenant-owned immutable DOCX versions and issuer/project selection history. PostgreSQL enables forced RLS and append-only triggers and revokes runtime updates/deletes. SQLite uses append-only triggers. No existing publication or report artifact is rewritten.
+- `0013_endpoint_upload`: scoped EndpointHealth upload grants and immutable receipt bindings; forced RLS, tenant composite foreign keys, no runtime grant deletion or receipt mutation.
+- `0014_endpoint_deployments`: project/batch/asset/class-bound download requests and immutable deployment-to-grant history; forced RLS and tenant composite references. Enrollment and client binding secrets are stored only as hashes. Revocation preserves historical evidence.
+
+The 2026-10-17 isolated EndpointHealth PostgreSQL rehearsal used the real full runner,
+upgraded a preserved 0012 dump, replayed 0014, and restored a new dump into a new database.
+Existing 103 business tables were unchanged; data, RLS, owners and effective application
+privileges matched after restore. This is separate from the older metadata-created UAT
+installation below and does not authorize upgrading that database. See
+`docs/integrations/endpoint-project-local.md` for the runtime and evidence boundary.
+
+The 2026-10-08 local UI/UX UAT database was originally created from metadata without a revision ledger.
+After an online backup and isolated restore rehearsal, only `upgrade_report_templates` was applied;
+its new ledger records only the actual 0012 increment, not invented prior migrations. Do not run full
+setup against that fixture database to infer historical revisions. PostgreSQL upgrade/RLS qualification
+for 0012 remains pending; the local SQLite receipt does not qualify that deployment.
 
 The subsequent security runtime increment adds Redis rate limits and read-only operational aggregates only; it has no database revision and must not rerun prior migrations or seed data.
 

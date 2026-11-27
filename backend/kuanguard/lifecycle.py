@@ -59,7 +59,7 @@ def object_inventory(tenant_id):
 
 def offboard_manifest(conn, tenant_id):
     jobs = all_rows(conn, m.jobs, None, m.jobs.c.tenant_id == tenant_id,
-                    m.jobs.c.kind.in_(["report", "sandbox_mail"]), m.jobs.c.status == "running")
+                    m.jobs.c.kind.in_(["report", "sandbox_mail", "hostcheck", "endpoint_health"]), m.jobs.c.status == "running")
     unknown = all_rows(conn, m.message_plans, tenant_id, m.message_plans.c.status.in_(["unknown", "in_flight"]))
     rows = {}
     for table in (m.memberships, m.campaigns, m.message_plans, m.enrollments, m.reservations, m.jobs, m.batches):
@@ -95,7 +95,7 @@ def offboard(ctx, plan):
     ctx.conn.execute(m.resource_slots.delete().where(m.resource_slots.c.tenant_id == ctx.tenant_id))
     ctx.conn.execute(m.campaigns.update().where(m.campaigns.c.tenant_id == ctx.tenant_id).values(status="cancelled"))
     ctx.conn.execute(m.jobs.update().where(m.jobs.c.tenant_id == ctx.tenant_id,
-        m.jobs.c.kind.in_(["report", "sandbox_mail", "tracking_lookup"]),
+        m.jobs.c.kind.in_(["report", "sandbox_mail", "tracking_lookup", "hostcheck", "endpoint_health"]),
         m.jobs.c.status.in_(["queued", "paused", "active"])).values(status="cancelled", claim_token=None, lease_until=None))
     customer_roles = {"customer_admin", "customer_contact", "campaign_manager", "training_manager", "billing_manager", "learner"}
     ctx.conn.execute(m.memberships.update().where(m.memberships.c.tenant_id == ctx.tenant_id,

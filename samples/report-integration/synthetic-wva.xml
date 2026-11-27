@@ -1,0 +1,6 @@
+<xml-report><url-group><item id="u1"><name>https://app.example/a?token=synthetic</name></item>
+<item id="u2"><name>https://zero.example</name></item></url-group>
+<issue-type-group><item id="t1"><name>Synthetic XSS</name><advisory><ref>a1</ref></advisory><fix-recommendation><ref>f1</ref></fix-recommendation></item></issue-type-group>
+<advisory-group><item id="a1"><advisory><testTechnicalDescription>Source description</testTechnicalDescription></advisory></item></advisory-group>
+<fix-recommendation-group><item id="f1"><general><fixRecommendation>Encode output</fixRecommendation></general></item></fix-recommendation-group>
+<issue-group><item id="i1"><severity>High</severity><issue-type><ref>t1</ref></issue-type><url><ref>u1</ref></url><variant-group><item id="v1" /></variant-group></item></issue-group></xml-report>

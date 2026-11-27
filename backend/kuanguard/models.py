@@ -264,3 +264,44 @@ lifecycle_plans = table("lifecycle_plans", col("request_id", String(36), nullabl
 erasure_receipts = table("erasure_receipts", col("tenant_ref", String(36), nullable=False),
                          col("plan_digest", String(64), nullable=False, unique=True), col("manifest", JSON, nullable=False),
                          col("status", nullable=False), col("completed_at", DateTime(timezone=True)), tenant=False)
+
+# Template bytes and policy revisions are append-only; names never grant cross-tenant access.
+report_template_versions = table("report_template_versions",
+    col("family_key", String(64), nullable=False), col("version", Integer, nullable=False),
+    col("issuer_key", nullable=False), col("publisher", nullable=False), col("name", nullable=False),
+    col("service_code", String(3), nullable=False), col("project_id", String(36)),
+    col("filename", nullable=False), col("content_base64", Text, nullable=False),
+    col("sha256", String(64), nullable=False), col("fields", JSON, nullable=False),
+    col("created_by", String(36), ForeignKey("users.id"), nullable=False),
+    constraints=(ref("project_id", "projects"), UniqueConstraint("tenant_id", "family_key", "version"),))
+report_template_policies = table("report_template_policies",
+    col("scope_key", String(180), nullable=False), col("revision", Integer, nullable=False),
+    col("issuer_key", nullable=False), col("service_code", String(3), nullable=False),
+    col("project_id", String(36)), col("template_version_id", String(36)),
+    col("created_by", String(36), ForeignKey("users.id"), nullable=False),
+    constraints=(ref("project_id", "projects"), ref("template_version_id", "report_template_versions"),
+                 UniqueConstraint("tenant_id", "scope_key", "revision"),))
+
+# Local EndpointHealth capabilities are scoped before lookup; only token hashes persist.
+endpoint_upload_grants = table("endpoint_upload_grants",
+    col("batch_id", String(36), nullable=False), col("asset_id", String(64), nullable=False),
+    col("scope_version", Integer, nullable=False), col("actor_id", String(36), ForeignKey("users.id"), nullable=False),
+    col("token_hash", String(64), nullable=False), col("expires_at", DateTime(timezone=True), nullable=False),
+    col("revoked", Boolean, nullable=False, default=False), constraints=(ref("batch_id", "batches"),))
+endpoint_upload_receipts = table("endpoint_upload_receipts",
+    col("grant_id", String(36), nullable=False), col("import_id", String(36), nullable=False),
+    constraints=(ref("grant_id", "endpoint_upload_grants"), ref("import_id", "imports"),
+                 UniqueConstraint("tenant_id", "grant_id", "import_id"),))
+
+endpoint_deployments = table("endpoint_deployments",
+    col("batch_id", String(36), nullable=False), col("asset_id", String(64), nullable=False),
+    col("scope_version", Integer, nullable=False), col("device_class", String(6), nullable=False),
+    col("actor_id", String(36), ForeignKey("users.id"), nullable=False),
+    col("package", JSON, nullable=False), col("expires_at", DateTime(timezone=True), nullable=False),
+    col("revoked", Boolean, nullable=False, default=False), col("enrollment_hash", String(64)),
+    col("nonce_hash", String(64)), col("activated_at", DateTime(timezone=True)),
+    constraints=(ref("batch_id", "batches"), CheckConstraint("device_class IN ('PC','SERVER')", name="device_class")))
+endpoint_deployment_grants = table("endpoint_deployment_grants",
+    col("deployment_id", String(36), nullable=False), col("grant_id", String(36), nullable=False),
+    constraints=(ref("deployment_id", "endpoint_deployments"), ref("grant_id", "endpoint_upload_grants"),
+                 UniqueConstraint("tenant_id", "grant_id"),))

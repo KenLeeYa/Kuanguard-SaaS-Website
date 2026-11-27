@@ -1,0 +1,4 @@
+Plugin ID,Host,Risk,Name,CVE,Plugin Output
+1,192.0.2.1,High,Synthetic finding,CVE-2026-1001,Synthetic evidence A
+1,192.0.2.1,High,Synthetic finding,CVE-2026-1002,Synthetic evidence B
+2,192.0.2.1,None,Synthetic inventory,,Synthetic inventory

@@ -81,7 +81,7 @@ class Context:
         return event
 
 
-def context(request: Request, conn=Depends(get_connection)):
+def context(request: Request, conn=Depends(get_connection, scope="function")):
     from . import partner, partner_models as p
     token = request.cookies.get("kg_session", "")
     session = one(conn, m.sessions, None, m.sessions.c.token_hash == digest(token),

@@ -25,11 +25,20 @@ from .project_routes import Input, batch_rows, customer_batch_view, internal, pr
 from .portfolio_routes import router as portfolio_router
 from .operations_routes import router as operations_router
 from .draft_routes import router as draft_router
+from .workbench_routes import router as workbench_router
+from .project_journey import router as journey_router
 from .lifecycle_routes import router as lifecycle_router
 from .portal_auth import router as portal_auth_router
 from .partner_routes import router as partner_router
 from .platform_routes import router as platform_router
 from .runtime_operations import router as runtime_operations_router
+from .social_report_routes import router as social_report_router
+from .awareness_bridge import router as awareness_bridge_router
+from .report_templates import router as report_templates_router
+from .hostcheck import router as hostcheck_router
+from .endpoint_health import router as endpoint_health_router
+from .endpoint_transfer import router as endpoint_transfer_router
+from .endpoint_deployments import router as endpoint_deployments_router
 from .rate_limits import rate_limit as rate_limit
 from .security import Context, context, create_session, digest, fail, idempotent, owned, paged
 from .seed import PROFILES, fixed
@@ -42,11 +51,20 @@ app.include_router(campaign_router)
 app.include_router(portfolio_router)
 app.include_router(operations_router)
 app.include_router(draft_router)
+app.include_router(workbench_router)
+app.include_router(journey_router)
 app.include_router(lifecycle_router)
 app.include_router(portal_auth_router)
 app.include_router(partner_router)
 app.include_router(platform_router)
 app.include_router(runtime_operations_router)
+app.include_router(social_report_router)
+app.include_router(awareness_bridge_router)
+app.include_router(report_templates_router)
+app.include_router(hostcheck_router)
+app.include_router(endpoint_health_router)
+app.include_router(endpoint_transfer_router)
+app.include_router(endpoint_deployments_router)
 
 
 def error_response(request, status, detail):
@@ -67,8 +85,23 @@ async def boundary(request: Request, call_next):
         restore_portal_host(request)
         protect_internal_boundary(request.headers.get("host", ""), request.url.path, request.headers.get("cf-access-jwt-assertion", ""))
         declared = request.headers.get("content-length", "0")
-        if not declared.isdigit() or int(declared) > 6_000_000:
+        local_assessment = (settings().app_env in {"development", "test"} and settings().deployment_surface == "local"
+                            and request.url.path in {"/internal/assessment-drafts/preview", "/internal/assessment-drafts/download"})
+        local_endpoint = (settings().app_env in {"development", "test"} and settings().deployment_surface == "local"
+                          and request.url.path in {"/internal/endpoint-health/imports", "/agent/endpoint-health/imports"})
+        limit = 92_000_000 if local_assessment else 23_000_000 if local_endpoint else 6_000_000
+        if not declared.isdigit() or int(declared) > limit:
             fail(413, "PAYLOAD_TOO_LARGE", "請求內容超過限制。")
+        if local_assessment and len(await request.body()) > limit:
+            fail(413, "PAYLOAD_TOO_LARGE", "請求內容超過限制。")
+        if request.url.path in {"/internal/hostcheck/imports", "/internal/endpoint-health/imports", "/agent/endpoint-health/imports"} and request.method == "POST":
+            chunks, received = [], 0
+            async for chunk in request.stream():
+                received += len(chunk)
+                if received > limit:
+                    fail(413, "PAYLOAD_TOO_LARGE", "請求內容超過限制。")
+                chunks.append(chunk)
+            request._body = b"".join(chunks)
         cors_origin = None
         if request.headers.get("origin"):
             from .db import engine
@@ -126,13 +159,13 @@ async def unexpected_error(request, exc):
 
 
 @app.get("/health")
-def health(conn=Depends(get_connection)):
+def health(conn=Depends(get_connection, scope="function")):
     conn.execute(text("SELECT 1"))
     return {"status": "ok", "product": "kuanguard", "environment": settings().app_env, "version": "0.1.1", "production_ready": False}
 
 
 @app.get("/public/services")
-def services(conn=Depends(get_connection)):
+def services(conn=Depends(get_connection, scope="function")):
     return {"items": [{**service, "status": "inquiry"} for service in all_rows(conn, m.service_catalog)]}
 
 
@@ -146,7 +179,7 @@ class QuoteRequest(Input):
 
 
 @app.post("/public/quote-requests", status_code=201)
-def quote_request(payload: QuoteRequest, request: Request, conn=Depends(get_connection)):
+def quote_request(payload: QuoteRequest, request: Request, conn=Depends(get_connection, scope="function")):
     rate_limit(request, "quote", 10)
     if not set(payload.services).issubset(SERVICE_CODES):
         fail(422, "INVALID_SERVICE", "請選擇有效服務。")
@@ -160,12 +193,12 @@ def public_course(row):
 
 @app.get("/public/courses")
 @app.get("/public/course-previews")
-def public_courses(conn=Depends(get_connection)):
+def public_courses(conn=Depends(get_connection, scope="function")):
     return paged([public_course(row) for row in all_rows(conn, m.courses, None, m.courses.c.status.in_(["published", "development"]))])
 
 
 @app.get("/public/courses/{course_id}")
-def course_preview(course_id: str, conn=Depends(get_connection)):
+def course_preview(course_id: str, conn=Depends(get_connection, scope="function")):
     from sqlalchemy import or_
     row = one(conn, m.courses, None, or_(m.courses.c.id == course_id, m.courses.c.slug == course_id))
     if not row:
@@ -178,7 +211,7 @@ class LoginInput(Input):
 
 
 @app.get("/auth/dev/profiles")
-def profiles(conn=Depends(get_connection)):
+def profiles(conn=Depends(get_connection, scope="function")):
     if settings().app_env not in {"development", "test"} or settings().auth_provider != "development":
         fail(404, "NOT_FOUND", "開發登入未啟用。")
     from .partner_setup import PARTNER_PROFILES
@@ -188,7 +221,7 @@ def profiles(conn=Depends(get_connection)):
 
 
 @app.post("/auth/dev/login")
-def dev_login(payload: LoginInput, request: Request, response: Response, conn=Depends(get_connection)):
+def dev_login(payload: LoginInput, request: Request, response: Response, conn=Depends(get_connection, scope="function")):
     from .partner_setup import PARTNER_PROFILES
     from .partner import base_host, host_name
     if settings().app_env not in {"development", "test"} or settings().auth_provider != "development":
@@ -245,7 +278,7 @@ def providers():
 
 
 @app.get("/auth/oidc/start")
-def oidc_start(request: Request, intent: str | None = None, conn=Depends(get_connection)):
+def oidc_start(request: Request, intent: str | None = None, conn=Depends(get_connection, scope="function")):
     import httpx
     config = settings()
     if config.auth_provider != "oidc" or not config.oidc_issuer.startswith("https://"):
@@ -272,7 +305,7 @@ def oidc_start(request: Request, intent: str | None = None, conn=Depends(get_con
 
 
 @app.get("/auth/oidc/callback")
-def oidc_callback(code: str, state: str, request: Request, conn=Depends(get_connection)):
+def oidc_callback(code: str, state: str, request: Request, conn=Depends(get_connection, scope="function")):
     import httpx
     import jwt
     import hmac
@@ -365,7 +398,7 @@ def dashboard(ctx: Context = Depends(context)):
 def overview(ctx: Context = Depends(context)):
     internal(ctx, "pm", "engineer", "reviewer", "finance", "portfolio_owner")
     batches = batch_rows(ctx) if ctx.roles.intersection({"pm", "engineer", "reviewer"}) else []
-    return {"projects": project_rows(ctx) if batches else [], "batches": batches,
+    return {"projects": project_rows(ctx) if ctx.roles.intersection({"pm", "engineer", "reviewer"}) else [], "batches": batches,
             "awaiting_review": sum(row["status"] == "awaiting_review" for row in batches),
             "delivered": sum(row["status"] == "delivered" for row in batches),
             "unassigned": sum(not row["engineer_id"] for row in batches),
@@ -419,7 +452,7 @@ def tracking_record(conn, token):
 
 
 @app.get("/sim/{token}/education", response_class=HTMLResponse)
-def education(token: str, request: Request, conn=Depends(get_connection)):
+def education(token: str, request: Request, conn=Depends(get_connection, scope="function")):
     rate_limit(request, "sim", 60)
     tracking_record(conn, token)
     return HTMLResponse("""<!doctype html><html lang="zh-Hant"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>KUANGUARD 教育練習</title><body><main><h1>先停一下，確認再操作。</h1><p>這是已授權的郵件辨識教育頁。遇到要求登入、付款或提供資料的郵件，請透過原本已知的聯絡管道確認。</p><p>本頁不接收密碼、驗證碼或個人資料。</p></main></body></html>""",
@@ -427,7 +460,7 @@ def education(token: str, request: Request, conn=Depends(get_connection)):
 
 
 @app.post("/sim/{token}/events")
-def sim_event(token: str, payload: SimEvent, request: Request, conn=Depends(get_connection)):
+def sim_event(token: str, payload: SimEvent, request: Request, conn=Depends(get_connection, scope="function")):
     rate_limit(request, "sim-events", 60)
     mapping, message, campaign = tracking_record(conn, token)
     event_type = payload.event_type
@@ -448,7 +481,7 @@ def sim_event(token: str, payload: SimEvent, request: Request, conn=Depends(get_
 
 
 @app.get("/public/certificates/{code}")
-def certificate_verify(code: str, conn=Depends(get_connection)):
+def certificate_verify(code: str, conn=Depends(get_connection, scope="function")):
     route = one(conn, m.jobs, None, m.jobs.c.id == code, m.jobs.c.kind == "certificate_lookup", m.jobs.c.status == "active")
     if not route:
         fail(404, "CERTIFICATE_NOT_FOUND", "查無有效證明。")
@@ -469,9 +502,9 @@ def install_partner_workspace_routes():
                "/internal/changes", "/internal/dispatch", "/internal/questionnaires", "/internal/tickets",
                "/internal/training", "/internal/billing", "/internal/overview", "/internal/jobs", "/internal/audit",
                "/internal/report-jobs", "/internal/publications", "/internal/retest-requests", "/internal/tasks",
-               "/internal/cost-projects", "/internal/costs", "/internal/entitlements", "/internal/phishing")
+               "/internal/workbench", "/internal/cost-projects", "/internal/costs", "/internal/entitlements", "/internal/phishing")
     # FastAPI 0.141 keeps included routers lazy; read explicit source routers, not its private wrapper types.
-    source_routes = [route for source in (app.router, project_router, execution_router, billing_router, learning_router, operations_router)
+    source_routes = [route for source in (app.router, project_router, execution_router, billing_router, learning_router, operations_router, workbench_router, journey_router)
                      for route in list(source.routes)]
     for route in source_routes:
         if isinstance(route, APIRoute) and any(route.path == prefix or route.path.startswith(prefix + "/") for prefix in allowed):

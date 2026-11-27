@@ -7,6 +7,15 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 class Settings(BaseSettings):
+    hostcheck_config_path: str = ""
+    endpoint_package_config_path: str = ""
+    endpoint_test_origin: str = ""
+    endpoint_test_clients: str = ""
+    endpoint_release_public_key_path: str = ""
+    endpoint_deployment_private_key_path: str = Field(default="", repr=False)
+    endpoint_deployment_public_key_path: str = ""
+    endpoint_deployment_key_id: str = ""
+    endpoint_test_crl_path: str = ""
     model_config = SettingsConfigDict(env_file=".env", extra="ignore", hide_input_in_errors=True)
 
     app_env: str = "development"
@@ -29,7 +38,11 @@ class Settings(BaseSettings):
     storage_provider: str = "local"
     payment_provider: str = "sandbox"
     mail_provider: str = "disabled"
-    gophish_provider: str = "disabled"
+    awareness_bridge_url: str = ""
+    awareness_bridge_token: str = Field(default="", repr=False)
+    awareness_bridge_tenant_id: str = ""
+    awareness_bridge_project_id: str = ""
+    awareness_bridge_cell_id: str = ""
     stream_provider: str = "disabled"
     ai_provider: str = "disabled"
     production_release_approved: bool = False
@@ -56,6 +69,19 @@ class Settings(BaseSettings):
     @model_validator(mode="after")
     def validate_environment(self):
         from urllib.parse import urlsplit
+        if self.endpoint_test_origin or self.endpoint_test_clients:
+            from ipaddress import ip_address, ip_network
+            networks = [ip_network(value) for value in ("10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16")]
+            origin = urlsplit(self.endpoint_test_origin)
+            address = ip_address(origin.hostname or "")
+            clients = [ip_address(value.strip()) for value in self.endpoint_test_clients.split(",")]
+            if (self.app_env != "test" or self.deployment_surface != "local" or origin.scheme != "https"
+                    or origin.username or origin.password or origin.path or origin.query or origin.fragment
+                    or not origin.port or not 1024 <= origin.port <= 65535
+                    or address.version != 4 or not any(address in network for network in networks)
+                    or not 1 <= len(clients) <= 20
+                    or any(client.version != 4 or not any(client in network for network in networks) for client in clients)):
+                raise ValueError("Endpoint test ingress requires an explicit private IPv4 HTTPS origin and client allowlist")
         for name in ("public_site_url", "customer_app_url", "internal_app_url", "partner_portal_url", "central_auth_url"):
             value = urlsplit(getattr(self, name))
             if (value.scheme != "https" or not value.hostname or value.username or value.password

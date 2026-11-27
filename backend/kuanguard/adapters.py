@@ -16,18 +16,6 @@ class MailAdapter(Protocol):
     def reconcile(self, provider_reference: str) -> ProviderResult: ...
 
 
-class GophishAdapter:
-    """Legacy source, tenant cells and approved sender credentials are activation prerequisites."""
-    capabilities = {"enabled": False, "capture_passwords": False, "tenant_cell_required": True,
-                    "browser_admin_key": False, "reason": "authorized existing Gophish source and configuration unavailable"}
-
-    def dispatch(self, *args, **kwargs):
-        raise RuntimeError("GOPHISH_NOT_ACTIVATED")
-
-    def reconcile(self, *args, **kwargs):
-        raise RuntimeError("GOPHISH_NOT_ACTIVATED")
-
-
 class DisabledAdapter:
     def __init__(self, capability):
         self.capability = capability
@@ -37,8 +25,9 @@ class DisabledAdapter:
 
 
 def health():
+    from .awareness_bridge import bridge_configured
     return [
-        {"name": "gophish", "status": "disabled", "detail": "既有授權程式與租戶引擎設定待提供", **GophishAdapter.capabilities},
+        {"name": "sea_reports", "status": "configured" if bridge_configured() else "disabled", "detail": "SEA 已授權報告唯讀連接；連線由報表工作台驗證", "dispatch_enabled": False},
         {"name": "mail", "status": "disabled", "detail": "通知與演練分流憑證待設定；本機不發信"},
         {"name": "payment", "status": "sandbox", "detail": "僅簽章 sandbox、入點、退款與重放測試"},
         {"name": "invoice", "status": "disabled", "detail": "正式發票供應商與收款主體待核定"},
