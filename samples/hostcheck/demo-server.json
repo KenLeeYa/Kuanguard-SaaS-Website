@@ -1,0 +1,101 @@
+{
+  "schemaVersion": 1,
+  "product": {
+    "name": "HostCheck",
+    "version": "0.3.0"
+  },
+  "runId": "20260827t011500000z-2222222222",
+  "generatedAt": "2026-08-27T01:15:00.000Z",
+  "status": "partial",
+  "engagement": {
+    "engagementId": "DEMO-ENGAGEMENT-2026",
+    "assetId": "DEMO-SRV-001"
+  },
+  "profile": "commercial-offline",
+  "host": {
+    "computerName": "id-demo-server",
+    "osArchitecture": "64-bit",
+    "processArchitecture": "AMD64"
+  },
+  "privacy": {
+    "redactionApplied": true,
+    "identityPseudonymized": true,
+    "ipAddressesMasked": true,
+    "pseudonymsStableAcrossRuns": true
+  },
+  "collectors": [
+    { "id": "system", "status": "completed", "durationMs": 140, "error": null },
+    { "id": "securityPolicy", "status": "completed", "durationMs": 120, "error": null },
+    { "id": "software", "status": "failed", "durationMs": 30000, "error": "Collector reached its configured time limit" },
+    { "id": "endpointProtection", "status": "completed", "durationMs": 260, "error": null }
+  ],
+  "findings": [
+    {
+      "id": "HC-RDP-001",
+      "rulePack": {
+        "id": "hostcheck-core-windows",
+        "version": "1.0.0",
+        "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      },
+      "category": "remote-access",
+      "severity": "medium",
+      "title": "Remote Desktop is enabled without NLA",
+      "description": "Remote Desktop is enabled and Network Level Authentication is not required.",
+      "recommendation": "Require NLA and restrict RDP exposure to approved management networks.",
+      "evidence": [
+        { "path": "securityPolicy.rdpEnabled", "observed": true },
+        { "path": "securityPolicy.rdpNlaEnabled", "observed": false }
+      ]
+    }
+  ],
+  "ruleCoverage": {
+    "summary": {
+      "passed": 1,
+      "findings": 1,
+      "notEvaluated": 1
+    },
+    "items": [
+      {
+        "ruleId": "HC-RDP-001",
+        "rulePackId": "hostcheck-core-windows",
+        "rulePackVersion": "1.0.0",
+        "rulePackSha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "disposition": "finding"
+      },
+      {
+        "ruleId": "HC-POL-001",
+        "rulePackId": "hostcheck-core-windows",
+        "rulePackVersion": "1.0.0",
+        "rulePackSha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "disposition": "passed"
+      },
+      {
+        "ruleId": "HC-SW-001",
+        "rulePackId": "hostcheck-software-lifecycle",
+        "rulePackVersion": "demo",
+        "rulePackSha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "disposition": "not-evaluated"
+      }
+    ]
+  },
+  "facts": {
+    "endpointProtection": {
+      "available": false,
+      "provider": "unavailable",
+      "products": [
+        {
+          "displayName": "Trend Micro Apex One Security Agent",
+          "displayVersion": "14.0.12970",
+          "productState": 266240,
+          "productStateHex": "0x041000",
+          "source": "windows-security-center"
+        }
+      ]
+    }
+  },
+  "limitations": [
+    "Automated results require qualified human review.",
+    "Not evaluated does not mean compliant.",
+    "This sample contains no real host or customer data."
+  ]
+}

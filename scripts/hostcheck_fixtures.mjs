@@ -8,7 +8,7 @@ const { AuditLog, generateRecipientKeyPair, writeRunArtifacts } = await import(p
 const keys = await generateRecipientKeyPair(path.join(output, "keys"), process.env.HOSTCHECK_KEY_PASSPHRASE);
 const runs = [];
 for (const [index, name] of ["demo-workstation", "demo-server"].entries()) {
-  const report = JSON.parse(await readFile(path.join(workspace, "samples/demo-reports", `${name}.json`), "utf8"));
+  const report = JSON.parse(await readFile(new URL(`../samples/hostcheck/${name}.json`, import.meta.url), "utf8"));
   report.engagement = { engagementId: "KUANGUARD-SYNTHETIC-LOCAL", assetId: `192.0.2.${index ? 20 : 10}` };
   const auditLog = new AuditLog();
   auditLog.append("synthetic.fixture", { synthetic: true });

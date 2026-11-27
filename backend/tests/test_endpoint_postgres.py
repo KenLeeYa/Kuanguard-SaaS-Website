@@ -144,6 +144,8 @@ def endpoint_pg():
                                  "DATABASE_URL": runtime_url, "POSTGRES_APP_PASSWORD": make_url(runtime_url).password},
                             capture_output=True, text=True)
     assert result.returncode == 0, "Migration failed; inspect isolated migration log"
+    subprocess.run([sys.executable, str(ROOT / "scripts/seed_local.py")], cwd=ROOT,
+                   env={**os.environ, "APP_ENV": "test", "DATABASE_URL": runtime_url}, check=True)
     runtime = create_engine(runtime_url, pool_size=1, max_overflow=4)
     owner = create_engine(owner_url)
     try:

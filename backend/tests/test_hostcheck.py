@@ -15,13 +15,13 @@ from kuanguard.db import all_rows
 from kuanguard.seed import fixed
 
 ROOT = Path(__file__).resolve().parents[2]
-SOURCE = Path(os.environ.get("HOSTCHECK_WORKSPACE", "C:/Users/KY/Documents/ChatGPT/Scan Tools Renew"))
+SOURCE = Path(os.environ.get("HOSTCHECK_WORKSPACE", Path(__file__).parent / "fixtures/hostcheck"))
 
 
 @pytest.fixture(scope="session")
 def encrypted_fixture(tmp_path_factory):
     if not SOURCE.joinpath("src/analysis.js").is_file() or not shutil.which("node"):
-        pytest.skip("Cross-workspace integration requires HOSTCHECK_WORKSPACE and Node; run explicitly on the local integration host")
+        pytest.fail("HostCheck contract tests require Node and the bundled offline Analyzer")
     folder = tmp_path_factory.mktemp("hostcheck-encrypted")
     env = {**os.environ, "HOSTCHECK_KEY_PASSPHRASE": "synthetic-test-passphrase-only-2026"}
     subprocess.run([shutil.which("node"), str(ROOT / "scripts/hostcheck_fixtures.mjs"), str(SOURCE), str(folder)],
