@@ -22,7 +22,7 @@ EMAIL = r"^[^\s@]+@[^\s@]+\.[^\s@]+$"
 
 
 @router.get("/public/commerce")
-def commerce(conn=Depends(get_connection)):
+def commerce(conn=Depends(get_connection, scope="function")):
     product = one(conn, p.product_registry, None, p.product_registry.c.code == "merchant")
     if not product:
         fail(503, "CATALOGUE_PENDING", "商家方案尚未完成設定。")
@@ -30,7 +30,7 @@ def commerce(conn=Depends(get_connection)):
 
 
 @router.get("/public/portal")
-def public_portal(request: Request, slug: str | None = Query(None, max_length=80), conn=Depends(get_connection)):
+def public_portal(request: Request, slug: str | None = Query(None, max_length=80), conn=Depends(get_connection, scope="function")):
     partner = scope.resolve_partner(conn, request.headers.get("host", ""), slug)
     return {"partner": scope.public_branding(conn, partner), "central_auth": settings().central_auth_url}
 
@@ -60,7 +60,7 @@ class LeadInput(Input):
 
 
 @router.post("/public/leads", status_code=201)
-def create_lead(payload: LeadInput, request: Request, conn=Depends(get_connection)):
+def create_lead(payload: LeadInput, request: Request, conn=Depends(get_connection, scope="function")):
     from .api import rate_limit
     rate_limit(request, "commerce-lead", 6)
     if not scope.valid_origin(conn, request.headers.get("origin", "")):
@@ -87,7 +87,7 @@ class AnalyticsInput(Input):
 
 
 @router.post("/public/events", status_code=202)
-def analytics(payload: AnalyticsInput, request: Request, conn=Depends(get_connection)):
+def analytics(payload: AnalyticsInput, request: Request, conn=Depends(get_connection, scope="function")):
     from .api import rate_limit
     rate_limit(request, "aggregate-event", 30)
     if not scope.valid_origin(conn, request.headers.get("origin", "")):
@@ -385,7 +385,7 @@ def upload_brand_asset(payload: AssetInput, request: Request, ctx: Context = Dep
 
 
 @router.get("/public/branding/{tenant_id}/{asset_id}")
-def brand_image(tenant_id: str, asset_id: str, request: Request, conn=Depends(get_connection)):
+def brand_image(tenant_id: str, asset_id: str, request: Request, conn=Depends(get_connection, scope="function")):
     scope.active_partner(conn, tenant_id)
     host_partner = scope.resolve_partner(conn, request.headers.get("host", ""))
     if host_partner and host_partner["tenant_id"] != tenant_id:

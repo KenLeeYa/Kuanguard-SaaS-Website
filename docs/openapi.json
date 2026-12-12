@@ -159,6 +159,170 @@
         "title": "AnalyticsInput",
         "type": "object"
       },
+      "AssessmentDownloadInput": {
+        "additionalProperties": false,
+        "properties": {
+          "analysis_hash": {
+            "pattern": "^[a-f0-9]{64}$",
+            "title": "Analysis Hash",
+            "type": "string"
+          },
+          "content_base64": {
+            "maxLength": 89478488,
+            "minLength": 1,
+            "title": "Content Base64",
+            "type": "string"
+          },
+          "filename": {
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Filename",
+            "type": "string"
+          },
+          "planned_assets": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 5000,
+            "title": "Planned Assets",
+            "type": "array"
+          },
+          "project_id": {
+            "maxLength": 36,
+            "minLength": 1,
+            "title": "Project Id",
+            "type": "string"
+          },
+          "report_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Report Date"
+          },
+          "report_title": {
+            "default": "",
+            "maxLength": 120,
+            "pattern": "^[^\\x00-\\x1f\\x7f]*$",
+            "title": "Report Title",
+            "type": "string"
+          },
+          "service_code": {
+            "enum": [
+              "VA",
+              "WVA"
+            ],
+            "title": "Service Code",
+            "type": "string"
+          },
+          "template_version_id": {
+            "anyOf": [
+              {
+                "maxLength": 36,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Template Version Id"
+          }
+        },
+        "required": [
+          "project_id",
+          "filename",
+          "content_base64",
+          "service_code",
+          "analysis_hash"
+        ],
+        "title": "AssessmentDownloadInput",
+        "type": "object"
+      },
+      "AssessmentInput": {
+        "additionalProperties": false,
+        "properties": {
+          "content_base64": {
+            "maxLength": 89478488,
+            "minLength": 1,
+            "title": "Content Base64",
+            "type": "string"
+          },
+          "filename": {
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Filename",
+            "type": "string"
+          },
+          "planned_assets": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 5000,
+            "title": "Planned Assets",
+            "type": "array"
+          },
+          "project_id": {
+            "maxLength": 36,
+            "minLength": 1,
+            "title": "Project Id",
+            "type": "string"
+          },
+          "report_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Report Date"
+          },
+          "report_title": {
+            "default": "",
+            "maxLength": 120,
+            "pattern": "^[^\\x00-\\x1f\\x7f]*$",
+            "title": "Report Title",
+            "type": "string"
+          },
+          "service_code": {
+            "enum": [
+              "VA",
+              "WVA"
+            ],
+            "title": "Service Code",
+            "type": "string"
+          },
+          "template_version_id": {
+            "anyOf": [
+              {
+                "maxLength": 36,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Template Version Id"
+          }
+        },
+        "required": [
+          "project_id",
+          "filename",
+          "content_base64",
+          "service_code"
+        ],
+        "title": "AssessmentInput",
+        "type": "object"
+      },
       "AssetInput": {
         "additionalProperties": false,
         "properties": {
@@ -664,6 +828,44 @@
         "title": "DecisionInput",
         "type": "object"
       },
+      "DeploymentInput": {
+        "additionalProperties": false,
+        "properties": {
+          "asset_id": {
+            "pattern": "^[a-zA-Z0-9_-]{1,64}$",
+            "title": "Asset Id",
+            "type": "string"
+          },
+          "batch_id": {
+            "maxLength": 36,
+            "minLength": 1,
+            "title": "Batch Id",
+            "type": "string"
+          },
+          "device_class": {
+            "enum": [
+              "PC",
+              "SERVER"
+            ],
+            "title": "Device Class",
+            "type": "string"
+          },
+          "ttl_hours": {
+            "default": 24,
+            "maximum": 72.0,
+            "minimum": 1.0,
+            "title": "Ttl Hours",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "batch_id",
+          "asset_id",
+          "device_class"
+        ],
+        "title": "DeploymentInput",
+        "type": "object"
+      },
       "DevComplete": {
         "additionalProperties": false,
         "properties": {
@@ -740,30 +942,27 @@
         "title": "DraftInput",
         "type": "object"
       },
-      "EnrollmentInput": {
+      "EncryptedRun": {
         "additionalProperties": false,
         "properties": {
-          "cohort": {
-            "default": "2026",
-            "maxLength": 80,
+          "evidence_base64": {
+            "maxLength": 5592408,
             "minLength": 1,
-            "title": "Cohort",
+            "title": "Evidence Base64",
             "type": "string"
           },
-          "course_id": {
-            "title": "Course Id",
-            "type": "string"
-          },
-          "learner_id": {
-            "title": "Learner Id",
+          "receipt_base64": {
+            "maxLength": 22000,
+            "minLength": 1,
+            "title": "Receipt Base64",
             "type": "string"
           }
         },
         "required": [
-          "course_id",
-          "learner_id"
+          "evidence_base64",
+          "receipt_base64"
         ],
-        "title": "EnrollmentInput",
+        "title": "EncryptedRun",
         "type": "object"
       },
       "EntitlementGrantInput": {
@@ -825,6 +1024,29 @@
         "title": "EventReviewInput",
         "type": "object"
       },
+      "ExchangeInput": {
+        "additionalProperties": false,
+        "properties": {
+          "document_base64": {
+            "maxLength": 22369624,
+            "minLength": 1,
+            "title": "Document Base64",
+            "type": "string"
+          },
+          "manifest_base64": {
+            "maxLength": 5464,
+            "minLength": 1,
+            "title": "Manifest Base64",
+            "type": "string"
+          }
+        },
+        "required": [
+          "document_base64",
+          "manifest_base64"
+        ],
+        "title": "ExchangeInput",
+        "type": "object"
+      },
       "ExecuteInput": {
         "additionalProperties": false,
         "properties": {
@@ -884,6 +1106,35 @@
         "title": "FeatureInput",
         "type": "object"
       },
+      "GrantInput": {
+        "additionalProperties": false,
+        "properties": {
+          "asset_id": {
+            "pattern": "^[a-zA-Z0-9_-]{1,64}$",
+            "title": "Asset Id",
+            "type": "string"
+          },
+          "batch_id": {
+            "maxLength": 36,
+            "minLength": 1,
+            "title": "Batch Id",
+            "type": "string"
+          },
+          "ttl_seconds": {
+            "default": 3600,
+            "maximum": 3600.0,
+            "minimum": 60.0,
+            "title": "Ttl Seconds",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "batch_id",
+          "asset_id"
+        ],
+        "title": "GrantInput",
+        "type": "object"
+      },
       "HTTPValidationError": {
         "properties": {
           "detail": {
@@ -895,33 +1146,6 @@
           }
         },
         "title": "HTTPValidationError",
-        "type": "object"
-      },
-      "ImportInput": {
-        "additionalProperties": false,
-        "properties": {
-          "batch_id": {
-            "title": "Batch Id",
-            "type": "string"
-          },
-          "content": {
-            "maxLength": 5000000,
-            "title": "Content",
-            "type": "string"
-          },
-          "filename": {
-            "maxLength": 120,
-            "minLength": 1,
-            "title": "Filename",
-            "type": "string"
-          }
-        },
-        "required": [
-          "batch_id",
-          "filename",
-          "content"
-        ],
-        "title": "ImportInput",
         "type": "object"
       },
       "Input": {
@@ -1116,6 +1340,56 @@
         "title": "LifecycleRequest",
         "type": "object"
       },
+      "LinkedDownloadInput": {
+        "additionalProperties": false,
+        "properties": {
+          "analysis_hash": {
+            "pattern": "^[a-f0-9]{64}$",
+            "title": "Analysis Hash",
+            "type": "string"
+          },
+          "project_id": {
+            "maxLength": 36,
+            "minLength": 1,
+            "title": "Project Id",
+            "type": "string"
+          },
+          "report_id": {
+            "pattern": "^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$",
+            "title": "Report Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "project_id",
+          "report_id",
+          "analysis_hash"
+        ],
+        "title": "LinkedDownloadInput",
+        "type": "object"
+      },
+      "LinkedReportInput": {
+        "additionalProperties": false,
+        "properties": {
+          "project_id": {
+            "maxLength": 36,
+            "minLength": 1,
+            "title": "Project Id",
+            "type": "string"
+          },
+          "report_id": {
+            "pattern": "^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$",
+            "title": "Report Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "project_id",
+          "report_id"
+        ],
+        "title": "LinkedReportInput",
+        "type": "object"
+      },
       "LoginInput": {
         "additionalProperties": false,
         "properties": {
@@ -1283,6 +1557,65 @@
           "request_id"
         ],
         "title": "PlanInput",
+        "type": "object"
+      },
+      "Policy": {
+        "additionalProperties": false,
+        "properties": {
+          "expected_revision": {
+            "minimum": 0.0,
+            "title": "Expected Revision",
+            "type": "integer"
+          },
+          "issuer_key": {
+            "pattern": "^[a-z0-9][a-z0-9_-]{0,59}$",
+            "title": "Issuer Key",
+            "type": "string"
+          },
+          "project_id": {
+            "maxLength": 36,
+            "minLength": 1,
+            "title": "Project Id",
+            "type": "string"
+          },
+          "scope_kind": {
+            "enum": [
+              "issuer",
+              "project"
+            ],
+            "title": "Scope Kind",
+            "type": "string"
+          },
+          "service_code": {
+            "enum": [
+              "VA",
+              "WVA"
+            ],
+            "title": "Service Code",
+            "type": "string"
+          },
+          "template_version_id": {
+            "anyOf": [
+              {
+                "maxLength": 36,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Template Version Id"
+          }
+        },
+        "required": [
+          "project_id",
+          "service_code",
+          "scope_kind",
+          "issuer_key",
+          "expected_revision"
+        ],
+        "title": "Policy",
         "type": "object"
       },
       "PolicyInput": {
@@ -2054,6 +2387,112 @@
         "title": "SimEvent",
         "type": "object"
       },
+      "SocialDownloadInput": {
+        "additionalProperties": false,
+        "properties": {
+          "analysis_hash": {
+            "pattern": "^[a-f0-9]{64}$",
+            "title": "Analysis Hash",
+            "type": "string"
+          },
+          "campaign_name": {
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Campaign Name",
+            "type": "string"
+          },
+          "content_base64": {
+            "maxLength": 5592408,
+            "minLength": 1,
+            "title": "Content Base64",
+            "type": "string"
+          },
+          "filename": {
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Filename",
+            "type": "string"
+          },
+          "project_id": {
+            "maxLength": 36,
+            "minLength": 1,
+            "title": "Project Id",
+            "type": "string"
+          },
+          "target_count": {
+            "anyOf": [
+              {
+                "maximum": 1000000.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target Count"
+          }
+        },
+        "required": [
+          "project_id",
+          "filename",
+          "content_base64",
+          "campaign_name",
+          "analysis_hash"
+        ],
+        "title": "SocialDownloadInput",
+        "type": "object"
+      },
+      "SocialReportInput": {
+        "additionalProperties": false,
+        "properties": {
+          "campaign_name": {
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Campaign Name",
+            "type": "string"
+          },
+          "content_base64": {
+            "maxLength": 5592408,
+            "minLength": 1,
+            "title": "Content Base64",
+            "type": "string"
+          },
+          "filename": {
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Filename",
+            "type": "string"
+          },
+          "project_id": {
+            "maxLength": 36,
+            "minLength": 1,
+            "title": "Project Id",
+            "type": "string"
+          },
+          "target_count": {
+            "anyOf": [
+              {
+                "maximum": 1000000.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target Count"
+          }
+        },
+        "required": [
+          "project_id",
+          "filename",
+          "content_base64",
+          "campaign_name"
+        ],
+        "title": "SocialReportInput",
+        "type": "object"
+      },
       "SuspiciousInput": {
         "additionalProperties": false,
         "properties": {
@@ -2503,6 +2942,82 @@
         "title": "TrainingEntitlementInput",
         "type": "object"
       },
+      "Upload": {
+        "additionalProperties": false,
+        "properties": {
+          "content_base64": {
+            "maxLength": 5592408,
+            "minLength": 1,
+            "title": "Content Base64",
+            "type": "string"
+          },
+          "filename": {
+            "maxLength": 120,
+            "minLength": 1,
+            "pattern": "^[^\\\\/:]+\\.docx$",
+            "title": "Filename",
+            "type": "string"
+          },
+          "issuer_key": {
+            "pattern": "^[a-z0-9][a-z0-9_-]{0,59}$",
+            "title": "Issuer Key",
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "project_id": {
+            "maxLength": 36,
+            "minLength": 1,
+            "title": "Project Id",
+            "type": "string"
+          },
+          "publisher": {
+            "maxLength": 120,
+            "minLength": 1,
+            "pattern": "^[^\\x00-\\x1f\\x7f]+$",
+            "title": "Publisher",
+            "type": "string"
+          },
+          "scope_kind": {
+            "enum": [
+              "issuer",
+              "project"
+            ],
+            "title": "Scope Kind",
+            "type": "string"
+          },
+          "service_code": {
+            "enum": [
+              "VA",
+              "WVA"
+            ],
+            "title": "Service Code",
+            "type": "string"
+          },
+          "template_key": {
+            "pattern": "^[a-z0-9][a-z0-9_-]{0,59}$",
+            "title": "Template Key",
+            "type": "string"
+          }
+        },
+        "required": [
+          "project_id",
+          "service_code",
+          "scope_kind",
+          "issuer_key",
+          "template_key",
+          "publisher",
+          "name",
+          "filename",
+          "content_base64"
+        ],
+        "title": "Upload",
+        "type": "object"
+      },
       "ValidationError": {
         "properties": {
           "ctx": {
@@ -2558,6 +3073,84 @@
         "title": "VersionInput",
         "type": "object"
       },
+      "kuanguard__endpoint_deployments__EnrollmentInput": {
+        "additionalProperties": false,
+        "properties": {
+          "client_nonce": {
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Client Nonce",
+            "type": "string"
+          },
+          "enrollment_token": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Enrollment Token",
+            "type": "string"
+          }
+        },
+        "required": [
+          "enrollment_token",
+          "client_nonce"
+        ],
+        "title": "EnrollmentInput",
+        "type": "object"
+      },
+      "kuanguard__endpoint_health__ImportInput": {
+        "additionalProperties": false,
+        "properties": {
+          "batch_id": {
+            "maxLength": 36,
+            "minLength": 1,
+            "title": "Batch Id",
+            "type": "string"
+          },
+          "document_base64": {
+            "maxLength": 22369624,
+            "minLength": 1,
+            "title": "Document Base64",
+            "type": "string"
+          },
+          "manifest_base64": {
+            "maxLength": 5464,
+            "minLength": 1,
+            "title": "Manifest Base64",
+            "type": "string"
+          }
+        },
+        "required": [
+          "batch_id",
+          "document_base64",
+          "manifest_base64"
+        ],
+        "title": "ImportInput",
+        "type": "object"
+      },
+      "kuanguard__hostcheck__ImportInput": {
+        "additionalProperties": false,
+        "properties": {
+          "batch_id": {
+            "maxLength": 36,
+            "minLength": 1,
+            "title": "Batch Id",
+            "type": "string"
+          },
+          "runs": {
+            "items": {
+              "$ref": "#/components/schemas/EncryptedRun"
+            },
+            "maxItems": 8,
+            "minItems": 1,
+            "title": "Runs",
+            "type": "array"
+          }
+        },
+        "required": [
+          "batch_id",
+          "runs"
+        ],
+        "title": "ImportInput",
+        "type": "object"
+      },
       "kuanguard__learning_routes__AnswerInput": {
         "additionalProperties": false,
         "properties": {
@@ -2577,6 +3170,32 @@
           "choice"
         ],
         "title": "AnswerInput",
+        "type": "object"
+      },
+      "kuanguard__learning_routes__EnrollmentInput": {
+        "additionalProperties": false,
+        "properties": {
+          "cohort": {
+            "default": "2026",
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Cohort",
+            "type": "string"
+          },
+          "course_id": {
+            "title": "Course Id",
+            "type": "string"
+          },
+          "learner_id": {
+            "title": "Learner Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "course_id",
+          "learner_id"
+        ],
+        "title": "EnrollmentInput",
         "type": "object"
       },
       "kuanguard__operations_routes__AnswerInput": {
@@ -2639,6 +3258,33 @@
         "title": "ReviewInput",
         "type": "object"
       },
+      "kuanguard__project_routes__ImportInput": {
+        "additionalProperties": false,
+        "properties": {
+          "batch_id": {
+            "title": "Batch Id",
+            "type": "string"
+          },
+          "content": {
+            "maxLength": 5000000,
+            "title": "Content",
+            "type": "string"
+          },
+          "filename": {
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Filename",
+            "type": "string"
+          }
+        },
+        "required": [
+          "batch_id",
+          "filename",
+          "content"
+        ],
+        "title": "ImportInput",
+        "type": "object"
+      },
       "kuanguard__project_routes__ReviewInput": {
         "additionalProperties": false,
         "properties": {
@@ -2673,6 +3319,143 @@
   },
   "openapi": "3.1.0",
   "paths": {
+    "/agent/endpoint-health/enroll": {
+      "post": {
+        "operationId": "enroll_agent_endpoint_health_enroll_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/kuanguard__endpoint_deployments__EnrollmentInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Enroll",
+        "tags": [
+          "local-endpoint-deployments"
+        ]
+      }
+    },
+    "/agent/endpoint-health/grant": {
+      "get": {
+        "operationId": "grant_scope_agent_endpoint_health_grant_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Grant Scope",
+        "tags": [
+          "local-endpoint-transfer"
+        ]
+      }
+    },
+    "/agent/endpoint-health/imports": {
+      "post": {
+        "operationId": "upload_agent_endpoint_health_imports_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ExchangeInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Upload",
+        "tags": [
+          "local-endpoint-transfer"
+        ]
+      }
+    },
+    "/agent/endpoint-health/imports/{import_id}": {
+      "get": {
+        "operationId": "read_result_agent_endpoint_health_imports__import_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "import_id",
+            "required": true,
+            "schema": {
+              "title": "Import Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Read Result",
+        "tags": [
+          "local-endpoint-transfer"
+        ]
+      }
+    },
     "/app/drafts/{kind}/{key}": {
       "delete": {
         "operationId": "delete_draft_app_drafts__kind___key__delete",
@@ -3771,6 +4554,96 @@
               ],
               "title": "Severity"
             }
+          },
+          {
+            "in": "query",
+            "name": "service_code",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Service Code"
+            }
+          },
+          {
+            "in": "query",
+            "name": "view",
+            "required": false,
+            "schema": {
+              "default": "findings",
+              "enum": [
+                "findings",
+                "assets"
+              ],
+              "title": "View",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "asset",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 500,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Asset"
+            }
+          },
+          {
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "default": "",
+              "maxLength": 120,
+              "title": "Q",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "sort",
+            "required": false,
+            "schema": {
+              "default": "created_at",
+              "title": "Sort",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "order",
+            "required": false,
+            "schema": {
+              "default": "desc",
+              "pattern": "^(asc|desc)$",
+              "title": "Order",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "default": "",
+              "maxLength": 80,
+              "title": "Status",
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -4141,6 +5014,49 @@
               "minimum": 1,
               "title": "Page Size",
               "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "default": "",
+              "maxLength": 120,
+              "title": "Q",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "sort",
+            "required": false,
+            "schema": {
+              "default": "created_at",
+              "title": "Sort",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "order",
+            "required": false,
+            "schema": {
+              "default": "desc",
+              "pattern": "^(asc|desc)$",
+              "title": "Order",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "default": "",
+              "maxLength": 80,
+              "title": "Status",
+              "type": "string"
             }
           }
         ],
@@ -5319,7 +6235,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/EnrollmentInput"
+                "$ref": "#/components/schemas/kuanguard__learning_routes__EnrollmentInput"
               }
             }
           },
@@ -5598,6 +6514,22 @@
         "summary": "Create Order"
       }
     },
+    "/customer/workbench": {
+      "get": {
+        "operationId": "customer_workbench_customer_workbench_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Customer Workbench"
+      }
+    },
     "/development/campaigns/{campaign_id}/dispatch": {
       "post": {
         "operationId": "dispatch_development_campaigns__campaign_id__dispatch_post",
@@ -5700,6 +6632,78 @@
         "summary": "Health"
       }
     },
+    "/internal/assessment-drafts/download": {
+      "post": {
+        "operationId": "download_assessment_internal_assessment_drafts_download_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AssessmentDownloadInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Download Assessment"
+      }
+    },
+    "/internal/assessment-drafts/preview": {
+      "post": {
+        "operationId": "preview_assessment_internal_assessment_drafts_preview_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AssessmentInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Preview Assessment"
+      }
+    },
     "/internal/audit": {
       "get": {
         "operationId": "audit_internal_audit_get",
@@ -5749,6 +6753,43 @@
           }
         },
         "summary": "Audit"
+      }
+    },
+    "/internal/batches/{batch_id}": {
+      "get": {
+        "operationId": "batch_context_internal_batches__batch_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "batch_id",
+            "required": true,
+            "schema": {
+              "title": "Batch Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Batch Context"
       }
     },
     "/internal/batches/{batch_id}/cancel": {
@@ -6596,6 +7637,573 @@
         "summary": "Configure Tool"
       }
     },
+    "/internal/endpoint-health/deployment-options": {
+      "get": {
+        "operationId": "deployment_options_internal_endpoint_health_deployment_options_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "batch_id",
+            "required": true,
+            "schema": {
+              "title": "Batch Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Deployment Options",
+        "tags": [
+          "local-endpoint-deployments"
+        ]
+      }
+    },
+    "/internal/endpoint-health/deployments": {
+      "get": {
+        "operationId": "list_deployments_internal_endpoint_health_deployments_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "batch_id",
+            "required": true,
+            "schema": {
+              "title": "Batch Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Deployments",
+        "tags": [
+          "local-endpoint-deployments"
+        ]
+      },
+      "post": {
+        "operationId": "create_deployment_internal_endpoint_health_deployments_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeploymentInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create Deployment",
+        "tags": [
+          "local-endpoint-deployments"
+        ]
+      }
+    },
+    "/internal/endpoint-health/deployments/{deployment_id}/activation": {
+      "post": {
+        "operationId": "issue_activation_internal_endpoint_health_deployments__deployment_id__activation_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "deployment_id",
+            "required": true,
+            "schema": {
+              "title": "Deployment Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Input"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Issue Activation",
+        "tags": [
+          "local-endpoint-deployments"
+        ]
+      }
+    },
+    "/internal/endpoint-health/deployments/{deployment_id}/download": {
+      "get": {
+        "operationId": "download_internal_endpoint_health_deployments__deployment_id__download_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "deployment_id",
+            "required": true,
+            "schema": {
+              "title": "Deployment Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Download",
+        "tags": [
+          "local-endpoint-deployments"
+        ]
+      }
+    },
+    "/internal/endpoint-health/deployments/{deployment_id}/revoke": {
+      "post": {
+        "operationId": "revoke_deployment_internal_endpoint_health_deployments__deployment_id__revoke_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "deployment_id",
+            "required": true,
+            "schema": {
+              "title": "Deployment Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Input"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Revoke Deployment",
+        "tags": [
+          "local-endpoint-deployments"
+        ]
+      }
+    },
+    "/internal/endpoint-health/grants": {
+      "get": {
+        "operationId": "list_grants_internal_endpoint_health_grants_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "batch_id",
+            "required": true,
+            "schema": {
+              "title": "Batch Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Grants",
+        "tags": [
+          "local-endpoint-transfer"
+        ]
+      },
+      "post": {
+        "operationId": "issue_grant_internal_endpoint_health_grants_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GrantInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Issue Grant",
+        "tags": [
+          "local-endpoint-transfer"
+        ]
+      }
+    },
+    "/internal/endpoint-health/grants/{grant_id}/revoke": {
+      "post": {
+        "operationId": "revoke_grant_internal_endpoint_health_grants__grant_id__revoke_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "grant_id",
+            "required": true,
+            "schema": {
+              "title": "Grant Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Input"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Revoke Grant",
+        "tags": [
+          "local-endpoint-transfer"
+        ]
+      }
+    },
+    "/internal/endpoint-health/imports": {
+      "get": {
+        "operationId": "list_imports_internal_endpoint_health_imports_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "batch_id",
+            "required": true,
+            "schema": {
+              "title": "Batch Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "device_class",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Device Class"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Imports",
+        "tags": [
+          "local-endpoint-health"
+        ]
+      },
+      "post": {
+        "operationId": "import_exchange_internal_endpoint_health_imports_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/kuanguard__endpoint_health__ImportInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Import Exchange",
+        "tags": [
+          "local-endpoint-health"
+        ]
+      }
+    },
+    "/internal/endpoint-health/imports/{import_id}": {
+      "get": {
+        "operationId": "get_import_internal_endpoint_health_imports__import_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "import_id",
+            "required": true,
+            "schema": {
+              "title": "Import Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Import",
+        "tags": [
+          "local-endpoint-health"
+        ]
+      }
+    },
+    "/internal/endpoint-health/imports/{import_id}/retry": {
+      "post": {
+        "operationId": "retry_import_internal_endpoint_health_imports__import_id__retry_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "import_id",
+            "required": true,
+            "schema": {
+              "title": "Import Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Input"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Retry Import",
+        "tags": [
+          "local-endpoint-health"
+        ]
+      }
+    },
     "/internal/entitlements/grants": {
       "post": {
         "operationId": "grant_entitlement_internal_entitlements_grants_post",
@@ -6690,6 +8298,96 @@
               ],
               "title": "Service Code"
             }
+          },
+          {
+            "in": "query",
+            "name": "severity",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Severity"
+            }
+          },
+          {
+            "in": "query",
+            "name": "view",
+            "required": false,
+            "schema": {
+              "default": "findings",
+              "enum": [
+                "findings",
+                "assets"
+              ],
+              "title": "View",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "asset",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 500,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Asset"
+            }
+          },
+          {
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "default": "",
+              "maxLength": 120,
+              "title": "Q",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "sort",
+            "required": false,
+            "schema": {
+              "default": "created_at",
+              "title": "Sort",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "order",
+            "required": false,
+            "schema": {
+              "default": "desc",
+              "pattern": "^(asc|desc)$",
+              "title": "Order",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "default": "",
+              "maxLength": 80,
+              "title": "Status",
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -6715,6 +8413,173 @@
         "summary": "Internal Findings"
       }
     },
+    "/internal/hostcheck/imports": {
+      "get": {
+        "operationId": "list_imports_internal_hostcheck_imports_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "batch_id",
+            "required": true,
+            "schema": {
+              "title": "Batch Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Imports",
+        "tags": [
+          "local-hostcheck"
+        ]
+      },
+      "post": {
+        "operationId": "import_evidence_internal_hostcheck_imports_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/kuanguard__hostcheck__ImportInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Import Evidence",
+        "tags": [
+          "local-hostcheck"
+        ]
+      }
+    },
+    "/internal/hostcheck/imports/{import_id}": {
+      "get": {
+        "operationId": "get_import_internal_hostcheck_imports__import_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "import_id",
+            "required": true,
+            "schema": {
+              "title": "Import Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Import",
+        "tags": [
+          "local-hostcheck"
+        ]
+      }
+    },
+    "/internal/hostcheck/imports/{import_id}/retry": {
+      "post": {
+        "operationId": "retry_import_internal_hostcheck_imports__import_id__retry_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "import_id",
+            "required": true,
+            "schema": {
+              "title": "Import Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Input"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Retry Import",
+        "tags": [
+          "local-hostcheck"
+        ]
+      }
+    },
     "/internal/imports": {
       "get": {
         "operationId": "list_imports_internal_imports_get",
@@ -6738,7 +8603,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/ImportInput"
+                "$ref": "#/components/schemas/kuanguard__project_routes__ImportInput"
               }
             }
           },
@@ -6876,6 +8741,74 @@
     "/internal/leads": {
       "get": {
         "operationId": "leads_internal_leads_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "default": 1,
+              "minimum": 1,
+              "title": "Page",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "page_size",
+            "required": false,
+            "schema": {
+              "default": 25,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Page Size",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "default": "",
+              "maxLength": 120,
+              "title": "Q",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "sort",
+            "required": false,
+            "schema": {
+              "default": "created_at",
+              "title": "Sort",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "order",
+            "required": false,
+            "schema": {
+              "default": "desc",
+              "pattern": "^(asc|desc)$",
+              "title": "Order",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "default": "",
+              "maxLength": 80,
+              "title": "Status",
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
@@ -6884,9 +8817,93 @@
               }
             },
             "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
           }
         },
         "summary": "Leads"
+      }
+    },
+    "/internal/leads/{lead_id}": {
+      "get": {
+        "operationId": "lead_detail_internal_leads__lead_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "lead_id",
+            "required": true,
+            "schema": {
+              "title": "Lead Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Lead Detail"
+      }
+    },
+    "/internal/leads/{lead_id}/workspace": {
+      "get": {
+        "operationId": "lead_workspace_internal_leads__lead_id__workspace_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "lead_id",
+            "required": true,
+            "schema": {
+              "title": "Lead Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Lead Workspace"
       }
     },
     "/internal/lifecycle": {
@@ -7499,6 +9516,49 @@
               "title": "Page Size",
               "type": "integer"
             }
+          },
+          {
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "default": "",
+              "maxLength": 120,
+              "title": "Q",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "sort",
+            "required": false,
+            "schema": {
+              "default": "created_at",
+              "title": "Sort",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "order",
+            "required": false,
+            "schema": {
+              "default": "desc",
+              "pattern": "^(asc|desc)$",
+              "title": "Order",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "default": "",
+              "maxLength": 80,
+              "title": "Status",
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -7852,6 +9912,43 @@
         "summary": "Create Decision"
       }
     },
+    "/internal/projects/{project_id}/journey": {
+      "get": {
+        "operationId": "project_journey_internal_projects__project_id__journey_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "title": "Project Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Project Journey"
+      }
+    },
     "/internal/projects/{project_id}/review-policy": {
       "post": {
         "operationId": "review_policy_internal_projects__project_id__review_policy_post",
@@ -8196,6 +10293,74 @@
     "/internal/quotes": {
       "get": {
         "operationId": "internal_quotes_internal_quotes_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "default": 1,
+              "minimum": 1,
+              "title": "Page",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "page_size",
+            "required": false,
+            "schema": {
+              "default": 25,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Page Size",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "default": "",
+              "maxLength": 120,
+              "title": "Q",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "sort",
+            "required": false,
+            "schema": {
+              "default": "created_at",
+              "title": "Sort",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "order",
+            "required": false,
+            "schema": {
+              "default": "desc",
+              "pattern": "^(asc|desc)$",
+              "title": "Order",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "default": "",
+              "maxLength": 80,
+              "title": "Status",
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
@@ -8204,6 +10369,16 @@
               }
             },
             "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
           }
         },
         "summary": "Internal Quotes"
@@ -8293,6 +10468,74 @@
     "/internal/report-jobs": {
       "get": {
         "operationId": "list_report_jobs_internal_report_jobs_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "default": 1,
+              "minimum": 1,
+              "title": "Page",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "page_size",
+            "required": false,
+            "schema": {
+              "default": 25,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Page Size",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "default": "",
+              "maxLength": 120,
+              "title": "Q",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "sort",
+            "required": false,
+            "schema": {
+              "default": "created_at",
+              "title": "Sort",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "order",
+            "required": false,
+            "schema": {
+              "default": "desc",
+              "pattern": "^(asc|desc)$",
+              "title": "Order",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "default": "",
+              "maxLength": 80,
+              "title": "Status",
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
@@ -8301,6 +10544,16 @@
               }
             },
             "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
           }
         },
         "summary": "List Report Jobs"
@@ -8423,6 +10676,128 @@
         "summary": "Report Job Download"
       }
     },
+    "/internal/report-templates": {
+      "get": {
+        "operationId": "listing_internal_report_templates_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "title": "Project Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "service_code",
+            "required": true,
+            "schema": {
+              "enum": [
+                "VA",
+                "WVA"
+              ],
+              "title": "Service Code",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Listing"
+      }
+    },
+    "/internal/report-templates/policies": {
+      "post": {
+        "operationId": "select_policy_internal_report_templates_policies_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Policy"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Select Policy"
+      }
+    },
+    "/internal/report-templates/versions": {
+      "post": {
+        "operationId": "upload_internal_report_templates_versions_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Upload"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Upload"
+      }
+    },
     "/internal/reports": {
       "get": {
         "operationId": "internal_reports_internal_reports_get",
@@ -8490,6 +10865,187 @@
           }
         },
         "summary": "Approve Retest"
+      }
+    },
+    "/internal/social-link/download": {
+      "post": {
+        "operationId": "download_internal_social_link_download_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LinkedDownloadInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Download"
+      }
+    },
+    "/internal/social-link/preview": {
+      "post": {
+        "operationId": "preview_internal_social_link_preview_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LinkedReportInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Preview"
+      }
+    },
+    "/internal/social-link/reports": {
+      "get": {
+        "operationId": "list_reports_internal_social_link_reports_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "title": "Project Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Reports"
+      }
+    },
+    "/internal/social-reports/download": {
+      "post": {
+        "operationId": "download_internal_social_reports_download_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SocialDownloadInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Download"
+      }
+    },
+    "/internal/social-reports/preview": {
+      "post": {
+        "operationId": "preview_internal_social_reports_preview_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SocialReportInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Preview"
       }
     },
     "/internal/tasks/{task_id}": {
@@ -8918,6 +11474,52 @@
           }
         },
         "summary": "Create Training Entitlement"
+      }
+    },
+    "/internal/workbench": {
+      "get": {
+        "operationId": "internal_workbench_internal_workbench_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "view",
+            "required": false,
+            "schema": {
+              "default": "all",
+              "enum": [
+                "all",
+                "sales",
+                "pm",
+                "engineer",
+                "reviewer",
+                "finance"
+              ],
+              "title": "View",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Internal Workbench"
       }
     },
     "/learner/attempts": {
@@ -9935,6 +12537,43 @@
         "summary": "Partner Workspace Audit"
       }
     },
+    "/partner/workspace/internal/batches/{batch_id}": {
+      "get": {
+        "operationId": "partner_workspace_batch_context_partner_workspace_internal_batches__batch_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "batch_id",
+            "required": true,
+            "schema": {
+              "title": "Batch Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Partner Workspace Batch Context"
+      }
+    },
     "/partner/workspace/internal/batches/{batch_id}/cancel": {
       "post": {
         "operationId": "partner_workspace_cancel_batch_partner_workspace_internal_batches__batch_id__cancel_post",
@@ -10858,6 +13497,96 @@
               ],
               "title": "Service Code"
             }
+          },
+          {
+            "in": "query",
+            "name": "severity",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Severity"
+            }
+          },
+          {
+            "in": "query",
+            "name": "view",
+            "required": false,
+            "schema": {
+              "default": "findings",
+              "enum": [
+                "findings",
+                "assets"
+              ],
+              "title": "View",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "asset",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 500,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Asset"
+            }
+          },
+          {
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "default": "",
+              "maxLength": 120,
+              "title": "Q",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "sort",
+            "required": false,
+            "schema": {
+              "default": "created_at",
+              "title": "Sort",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "order",
+            "required": false,
+            "schema": {
+              "default": "desc",
+              "pattern": "^(asc|desc)$",
+              "title": "Order",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "default": "",
+              "maxLength": 80,
+              "title": "Status",
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -10906,7 +13635,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/ImportInput"
+                "$ref": "#/components/schemas/kuanguard__project_routes__ImportInput"
               }
             }
           },
@@ -11066,6 +13795,49 @@
               "minimum": 1,
               "title": "Page Size",
               "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "default": "",
+              "maxLength": 120,
+              "title": "Q",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "sort",
+            "required": false,
+            "schema": {
+              "default": "created_at",
+              "title": "Sort",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "order",
+            "required": false,
+            "schema": {
+              "default": "desc",
+              "pattern": "^(asc|desc)$",
+              "title": "Order",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "default": "",
+              "maxLength": 80,
+              "title": "Status",
+              "type": "string"
             }
           }
         ],
@@ -11420,6 +14192,43 @@
         "summary": "Partner Workspace Create Decision"
       }
     },
+    "/partner/workspace/internal/projects/{project_id}/journey": {
+      "get": {
+        "operationId": "partner_workspace_project_journey_partner_workspace_internal_projects__project_id__journey_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "title": "Project Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Partner Workspace Project Journey"
+      }
+    },
     "/partner/workspace/internal/projects/{project_id}/review-policy": {
       "post": {
         "operationId": "partner_workspace_review_policy_partner_workspace_internal_projects__project_id__review_policy_post",
@@ -11755,6 +14564,74 @@
     "/partner/workspace/internal/quotes": {
       "get": {
         "operationId": "partner_workspace_internal_quotes_partner_workspace_internal_quotes_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "default": 1,
+              "minimum": 1,
+              "title": "Page",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "page_size",
+            "required": false,
+            "schema": {
+              "default": 25,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Page Size",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "default": "",
+              "maxLength": 120,
+              "title": "Q",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "sort",
+            "required": false,
+            "schema": {
+              "default": "created_at",
+              "title": "Sort",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "order",
+            "required": false,
+            "schema": {
+              "default": "desc",
+              "pattern": "^(asc|desc)$",
+              "title": "Order",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "default": "",
+              "maxLength": 80,
+              "title": "Status",
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
@@ -11763,6 +14640,16 @@
               }
             },
             "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
           }
         },
         "summary": "Partner Workspace Internal Quotes"
@@ -11852,6 +14739,74 @@
     "/partner/workspace/internal/report-jobs": {
       "get": {
         "operationId": "partner_workspace_list_report_jobs_partner_workspace_internal_report_jobs_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "default": 1,
+              "minimum": 1,
+              "title": "Page",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "page_size",
+            "required": false,
+            "schema": {
+              "default": 25,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Page Size",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "default": "",
+              "maxLength": 120,
+              "title": "Q",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "sort",
+            "required": false,
+            "schema": {
+              "default": "created_at",
+              "title": "Sort",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "order",
+            "required": false,
+            "schema": {
+              "default": "desc",
+              "pattern": "^(asc|desc)$",
+              "title": "Order",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "default": "",
+              "maxLength": 80,
+              "title": "Status",
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
@@ -11860,6 +14815,16 @@
               }
             },
             "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
           }
         },
         "summary": "Partner Workspace List Report Jobs"
@@ -12467,6 +15432,52 @@
         "summary": "Partner Workspace Create Training Entitlement"
       }
     },
+    "/partner/workspace/internal/workbench": {
+      "get": {
+        "operationId": "partner_workspace_internal_workbench_partner_workspace_internal_workbench_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "view",
+            "required": false,
+            "schema": {
+              "default": "all",
+              "enum": [
+                "all",
+                "sales",
+                "pm",
+                "engineer",
+                "reviewer",
+                "finance"
+              ],
+              "title": "View",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Partner Workspace Internal Workbench"
+      }
+    },
     "/platform/commerce/pricing": {
       "post": {
         "operationId": "pricing_platform_commerce_pricing_post",
@@ -12931,6 +15942,22 @@
           }
         },
         "summary": "Users"
+      }
+    },
+    "/platform/workbench": {
+      "get": {
+        "operationId": "platform_workbench_platform_workbench_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Platform Workbench"
       }
     },
     "/public/branding/{tenant_id}/{asset_id}": {

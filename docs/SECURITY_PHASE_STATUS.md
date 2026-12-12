@@ -1,5 +1,9 @@
 # 資安系統 Phase 稽核與接續狀態
 
+2026-09-16 增量：Phase 7 改採原生 SEA 的已授權報告唯讀連接，移除 Gophish 停用 adapter；沒有啟用 dispatch、寄信或合併資料庫。Codex 重啟與 Docker socket 恢復後，補齊四份 VA／WVA 瀏覽器匯入、SEA 原生 XLSX 產製及新報告聯動、實際下載與 Office 讀回。六份 Word 共 173 頁取得全部頁面檢查覆蓋，六份 Excel 唯讀開啟；本機報告 QA 共 15 案通過、0 blocked。詳 [本機整合](LOCAL_REPORT_INTEGRATION.md) 與 [本次 QA 收據](evidence/report-browser-sea-qa-20260916.json)。完整正式寄信／cell 身分、核准模板、Production 及其他 Phase 缺口仍保留。
+
+2026-09-11 增量：Phase 4 已加入實際來源驗證的 AppScan 參照群組／舊工具 CSV、本機 VA／WVA 草稿產製；Phase 7 已接通 SEA 2.0 JSON／rawdata XLSX 的結果分析與 Word／Excel 報告。完整寄信服務與七服務正式驗收仍未完成。詳 [本機工具整合](LOCAL_REPORT_INTEGRATION.md)。公開官網已由另一工作區完成部署及 apex／www DNS／TLS 驗證，見 [官網部署收據](WEBSITE_PRODUCTION.md)；以下原 2026-09-10 部署描述屬當時歷史紀錄，不代表官網現況。
+
 查核日期：2026-09-10（Asia/Taipei）。本輪基準 `c59b01898677d1597b699cf381de5fa30ae2930f`。
 
 依最新指示，官網樣式由另一工作區負責；本工作區接續資安後端、租戶與 Partner 權限、報告處理、演練、LMS、帳務及維運架構。保留現有前端和資料，沒有重新 scaffold、重跑全部 Phase 或執行正式部署。
@@ -28,10 +32,10 @@ Downloads 中三個原檔與 repo 保存版本逐一比對 SHA-256，內容相�
 | 1：系統基礎 | FastAPI／Next／PostgreSQL、FORCE RLS、個人 membership／grant、session、BFF HMAC、OIDC broker、CI；本輪新增 Redis 共用限流 | 真實 IdP／MFA 與部署入口驗收；OIDC contract 通過不等於外部登入已驗收 |
 | 2：詢價與商務 | 七服務目錄、詢價入後台、CRM、報價版本／確認、合約、年度權益 | 正式公司／條款／價目；企業首次驗證與邀請閉環仍見 ENG-05。官網樣式由另一工作區執行 |
 | 3：專案履約 | 七工作包／多批次、有限服務額度、排程與衝突、變更費用／驗收、待辦依賴／會議／派工资格／工具容量／工時成本 | 正式技能／設備／假日與 SLA 政策；日曆與互動排程的瀏覽器驗收待完成 |
-| 4：VA／WVA | CSV／Nessus／映射 XML、snapshot、DOCX／PDF／PPTX／XLSX／CSV、覆核／更正／複測 | 公司核准模板／字型、真實初複測樣本與完整 Office 逐頁 QA；原生 AppScan 未支援，不能改名宣稱支援 |
+| 4：VA／WVA | CSV／Nessus／映射 XML、snapshot、五格式合成報告、覆核／更正／複測；9/11 新增 AppScan 參照群組 XML、舊工具 CSV 與本機 Word／Excel／CSV 草稿 | 公司核准模板／字型、真實初複測對照與 Office 逐頁 QA；AppScan 限本次實測 profile，不宣稱所有廠商版本相容 |
 | 5：SHC／PT／SOURCE | JSON／SARIF 匯入、覆核／發布、證據不足與未覆蓋規則判斷、改善與複測 | 正式工具與樣本驗收、核准模板；SCA／SBOM／Secrets／雲端基準只是明示選配，不是已接掃描器 |
 | 6：帳本與 sandbox | append-only ledger、FEFO、預留／消耗／到期、並行與冪等、signed sandbox 支付／退款／對帳 | 本 Phase 的 sandbox 已實作；正式商店支付／發票 adapter、退款／chargeback 回執與 provider retry 仍見 ENG-03 |
-| 7：社交工程演練 | 名單／活動／排程、sandbox outbox、接受／拒絕／未知、事件判讀、取消／補救派課；無密碼收集 | **Gophish adapter 仍只會拒絕執行**；租戶引擎綁定、實寄與 provider 事件／中斷對帳未完成，見 ENG-01 |
+| 7：社交工程演練 | 名單／活動／排程、sandbox outbox、接受／拒絕／未知、事件判讀、取消／補救派課；無密碼收集 | 已改以原生 SEA local-awareness-platform 聯動已授權報告；完整寄送 cell 綁定、實寄與 provider 事件／中斷對帳未完成，見 ENG-01 |
 | 8：LMS | 文字課程、派課／授權席次、首次啟動扣點、伺服器學習時間／測驗／證明、補救派課 | **video-token 固定 503**；Stream 簽章／教材字幕與內容上架版本流程仍未完成，見 ENG-02 |
 | 9：客戶與营運 | 授權結果／報告下載、回覆／複測、工單對話／內部備註、問卷／通知、草稿、資料匯出／退場 | 正式 onboarding／邀請及外部通知；大型資料／瀏覽器驗收與保存政策核定。Partner P2 另列，不能當成已完成選配 |
 | 10：部署與維運 | 專用容器／DB／worker、DNS plan/verify/rollback、私有下載、本機 backup/restore；本輪新增可執行租戶維運彙總 | **正式 Projects／主機、DNS Apply／NS／TLS／Access 未完成**；R2、監控排程／告警、異地加密 DR 尚未實接，見 ENG-04、07 |
@@ -43,7 +47,7 @@ Downloads 中三個原檔與 repo 保存版本逐一比對 SHA-256，內容相�
 
 | ID／原 Phase | 程式現況與接續工程 | 必要外部條件／驗收 |
 | --- | --- | --- |
-| ENG-01／7 | `adapters.GophishAdapter.dispatch/reconcile` 拋出未啟用；worker 只處理 `sandbox_mail`。需實作既有 Gophish 版本的 tenant cell／模板／sender 綁定、dispatch、事件與 unknown reconciliation | ACT-09／10：合法來源版本、獨立引擎、寄送規範及授權測試信箱；真實 accepted-after-crash／bounce／取消／late event，不能盲目重送 |
+| ENG-01／7 | 已依 SEA 0.7.0 原生架構實作本機租戶／專案／報告 allowlist 唯讀連接，移除停用的 Gophish adapter；完整 QA 見本機整合紀錄。worker 仍只處理 sandbox_mail；正式 cell 身分、dispatch、事件與 unknown reconciliation 尚未實接 | ACT-09／10：來源模板／素材權利、獨立引擎、寄送規範及授權測試信箱；真實 accepted-after-crash／bounce／取消／late event，不能盲目重送 |
 | ENG-02／8 | `learning_routes.video_token` 固定拒絕；現有 `/internal/courses` 只有查詢。需教材／題庫／字幕版本上架、受限影片 token 和有效期檢查 | ACT-06／12：Stream 帳號及權利、核准教材與課程政策；重播不重扣、撤銷／到期無 token |
 | ENG-03／6、10 | `billing_routes` 目前是 sandbox merchant／webhook，invoice 是停用狀態。需綁定選定支付／發票 provider 的 idempotent inbox/outbox、退款及失敗重試 | ACT-08：供應商／商店與稅務決策；簽章、金額／幣別、亂序、chargeback、重放及發票 retry |
 | ENG-04／10 | `r2_*` 設定欄位存在，但報告仍寫本機 objects 並由 API 代理下載。需 R2 私有 storage adapter、完整 objects/version inventory 與備份恢復 | ACT-06／14：專用 bucket、key、保存／RPO/RTO 核定；跨租戶與無登入取檔拒絕、實際異地還原 |
@@ -72,3 +76,9 @@ Downloads 中三個原檔與 repo 保存版本逐一比對 SHA-256，內容相�
 - 過去 250 tests／45 subtests、102 tables restore 及七服務 UAT 為保留的歷史證據，見 [TEST_REPORT](TEST_REPORT.md)。本輪未為改 MD 重跑全部 Phase、完整七服務交易或建立新備份。
 
 狀態仍為 **LOCAL_SYNTHETIC_READY / PRODUCTION_BLOCKED**。正式 gate 不因新增檢查或文件標示而放行。外部必要輸入見 [activation-checklist](activation-checklist.md)，本文件的 ENG 清單用於追蹤仍需實作的工作。
+
+## 2026-09-12 Phase 4／7：VA／WVA 網站與範本章節版
+
+接續本機報表入口，完成 64 MiB 匯入、抬頭／日期 hash 綁定、六章 Word 與四頁籤 Excel。真實 Nessus（55,277,485 bytes）／VA CSV／AppScan XML／WVA CSV 均經網站預覽下載，43 項 HTTP 核對通過；66 項 Python、17 項前端、local build 與 251-path OpenAPI 通過。四份 Word 共 170 頁已取得全部頁面檢查覆蓋，詳 [VA／WVA 格式驗證](VA_WVA_FORMAT_VALIDATION.md)。
+
+15 個參考檔、102 表／0011 revision、既有報告 jobs／snapshots／publications 與 36 個物件 hash 保留。本次僅改善 VA／WVA 草稿產製及指定樣本 Office 版面證據，未修改 SEA 實寄、provider、正式模板核定、發布或 Production gate。ENG 清單與其他 Phase 接續保留；沒有重建、migration、seed、掃描或外部部署。

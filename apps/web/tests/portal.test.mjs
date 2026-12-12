@@ -35,6 +35,22 @@ function route(env, fetcher, surface = "public") {
     "@/lib/server-api": helper(env), "@/lib/surface": { deploymentSurface: () => surface },
   }, fetcher);
 }
+
+test("large assessment uploads are restricted to the exact local draft routes", async () => {
+  const cases = [["local", "internal/assessment-drafts/preview", 7000000, 200],
+    ["local", "internal/assessment-drafts/download", 74000000, 200],
+    ["local", "internal/assessment-drafts/download", 92000001, 413],
+    ["local", "internal/social-reports/preview", 7000000, 413],
+    ["local", "internal/imports/preview", 7000000, 413],
+    ["internal", "internal/assessment-drafts/preview", 7000000, 413],
+    ["public", "internal/assessment-drafts/preview", 100, 404]];
+  for (const [surface, path, size, status] of cases) {
+    const api = route({ API_INTERNAL_URL: "http://api:8180", PORTAL_PROXY_SECRET: key }, async () => new Response("{}"), surface);
+    const req = new Request("http://127.0.0.1:3180/api/" + path, { method: "POST", body: "{}", headers: { host: "127.0.0.1:3180", "content-length": String(size) } });
+    req.nextUrl = new URL(req.url);
+    assert.equal((await api.POST(req, { params: Promise.resolve({ path: path.split("/") }) })).status, status, surface + path);
+  }
+});
 test("BFF signs actual Host and exact upstream path/query, discards forged forwarding headers", async () => {
   let captured;
   const api = route({ API_INTERNAL_URL: "http://api:8180", PORTAL_PROXY_SECRET: key }, async (url, init) => {
@@ -50,6 +66,25 @@ test("BFF signs actual Host and exact upstream path/query, discards forged forwa
   assert.equal(headers.get("x-kg-portal-signature"), crypto.createHmac("sha256", key).update(`GET\n/public/portal?slug=hello%20world\nportal.partner.example\n${headers.get("x-kg-portal-time")}`).digest("hex"));
   assert.match(res.headers.get("cache-control"), /no-store/);
   assert.match(res.headers.get("set-cookie"), /HttpOnly/);
+});
+
+test("EndpointHealth body allowance is exact, local and bounded without Content-Length", async () => {
+  for (const [surface, path, size, status] of [
+    ["local", "internal/endpoint-health/imports", 22374000, 200],
+    ["local", "internal/endpoint-health/imports", 23000001, 413],
+    ["local", "internal/endpoint-health/imports/other", 7000000, 413],
+    ["internal", "internal/endpoint-health/imports", 7000000, 413],
+    ["public", "internal/endpoint-health/imports", 100, 404],
+  ]) {
+    let forwarded = false;
+    const api = route({ API_INTERNAL_URL: "http://api:8180", PORTAL_PROXY_SECRET: key }, async (_url, init) => {
+      forwarded = true; assert.equal(init.body.byteLength, size); return new Response("{}");
+    }, surface);
+    const req = new Request("http://127.0.0.1:3180/api/" + path, { method: "POST", body: new Uint8Array(size), headers: { host: "127.0.0.1:3180" } });
+    req.nextUrl = new URL(req.url);
+    assert.equal((await api.POST(req, { params: Promise.resolve({ path: path.split("/") }) })).status, status);
+    assert.equal(forwarded, status === 200);
+  }
 });
 test("public surface denies admin routes and missing signing configuration before any network call", async () => {
   let called = false;

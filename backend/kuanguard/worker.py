@@ -125,13 +125,13 @@ def reconcile_message(conn, tenant, message_id, outcome, provider_reference, occ
 def _recover_expired():
     with engine().connect() as conn:
         expired_jobs = [dict(row) for row in conn.execute(select(m.jobs).where(
-            m.jobs.c.kind.in_(["report", "sandbox_mail"]), m.jobs.c.status == "running", m.jobs.c.lease_until <= m.now())
+            m.jobs.c.kind.in_(["report", "sandbox_mail", "hostcheck", "endpoint_health"]), m.jobs.c.status == "running", m.jobs.c.lease_until <= m.now())
             .order_by(m.jobs.c.created_at).limit(100)).mappings()]
     for expired in expired_jobs:
         with engine().begin() as conn:
             # One tenant lock per transaction, always acquired before a job row lock.
             set_tenant(conn, expired["tenant_id"], mutation=True)
-            status = "queued" if expired["kind"] == "report" else "needs_review"
+            status = "needs_review" if expired["kind"] == "sandbox_mail" else "queued"
             recovered = conn.execute(m.jobs.update().where(*_claim_conditions(expired), m.jobs.c.lease_until <= m.now())
                                      .values(status=status, claim_token=None, lease_until=None)).rowcount
             if not recovered:
@@ -142,6 +142,8 @@ def _recover_expired():
                     change(conn, m.message_plans, expired["tenant_id"], message["id"], status="unknown")
                 elif message and message["status"] in {"accepted", "bounced", "cancelled", "rejected"}:
                     change(conn, m.jobs, expired["tenant_id"], expired["id"], status="completed")
+            elif expired["kind"] in {"hostcheck", "endpoint_health"}:
+                change(conn, m.imports, expired["tenant_id"], expired["resource_id"], status=f"{expired['kind']}_queued")
             else:
                 change(conn, m.report_jobs, expired["tenant_id"], expired["resource_id"], status="queued")
 
@@ -150,7 +152,7 @@ def claim_job():
     _recover_expired()
     with engine().connect() as conn:
         candidates = [dict(row) for row in conn.execute(select(m.jobs).where(
-            m.jobs.c.status == "queued", m.jobs.c.kind.in_(["report", "sandbox_mail"]), m.jobs.c.available_at <= m.now())
+            m.jobs.c.status == "queued", m.jobs.c.kind.in_(["report", "sandbox_mail", "hostcheck", "endpoint_health"]), m.jobs.c.available_at <= m.now())
             .order_by(m.jobs.c.created_at).limit(100)).mappings()]
     for candidate in candidates:
         with engine().begin() as conn:
@@ -166,6 +168,8 @@ def claim_job():
                     status="cancelled", error_code="TENANT_INACTIVE", claim_token=None, lease_until=None)).rowcount
                 if cancelled and candidate["kind"] == "report":
                     change(conn, m.report_jobs, candidate["tenant_id"], candidate["resource_id"], status="cancelled", error="TENANT_INACTIVE")
+                elif cancelled and candidate["kind"] in {"hostcheck", "endpoint_health"}:
+                    change(conn, m.imports, candidate["tenant_id"], candidate["resource_id"], status=f"{candidate['kind']}_cancelled")
                 elif cancelled:
                     message = one(conn, m.message_plans, candidate["tenant_id"], m.message_plans.c.id == candidate["resource_id"])
                     _cancel_unsent(conn, candidate["tenant_id"], message, "tenant inactive before dispatch", "TENANT_INACTIVE")
@@ -200,6 +204,8 @@ def claim_job():
                 _finish_claim(conn, job, "dead_letter", attempts=candidate["attempts"], error_code="RETRY_LIMIT")
                 if job["kind"] == "sandbox_mail":
                     _cancel_unsent(conn, job["tenant_id"], message, "retry limit reached before sending", "RETRY_LIMIT", "dead_letter")
+                elif job["kind"] in {"hostcheck", "endpoint_health"}:
+                    change(conn, m.imports, job["tenant_id"], job["resource_id"], status=f"{job['kind']}_failed")
                 else:
                     change(conn, m.report_jobs, job["tenant_id"], job["resource_id"], status="failed", error="RETRY_LIMIT")
                 continue
@@ -213,7 +219,30 @@ def process_once():
         return None
     stale = {"id": job["id"], "kind": job["kind"], "status": "stale_claim"}
     try:
-        if job["kind"] == "report":
+        if job["kind"] in {"hostcheck", "endpoint_health"}:
+            from . import hostcheck, endpoint_health
+            adapter = hostcheck if job["kind"] == "hostcheck" else endpoint_health
+            analyze, prepare_analysis = adapter.analyze, adapter.prepare_analysis
+            with engine().begin() as conn:
+                set_tenant(conn, job["tenant_id"], mutation=True)
+                if not _renew_current(conn, job):
+                    return stale
+                prepared = prepare_analysis(conn, job)
+                change(conn, m.imports, job["tenant_id"], job["resource_id"], status=f"{job['kind']}_running")
+            with _lease_heartbeat(job):
+                result = analyze(prepared)
+            with engine().begin() as conn:
+                set_tenant(conn, job["tenant_id"], mutation=True)
+                if not _renew_current(conn, job):
+                    return stale
+                current = prepare_analysis(conn, job)[0]
+                if not _finish_claim(conn, job, "completed", error_code=None):
+                    return stale
+                change(conn, m.imports, job["tenant_id"], job["resource_id"], status=f"{job['kind']}_analyzed",
+                       parsed={**current["parsed"], **result})
+                add(conn, m.audit_events, job["tenant_id"], actor_id=current["actor_id"], action=f"{job['kind']}.analyzed",
+                    resource_id=current["id"], summary="Local automatic analysis; human review remains pending")
+        elif job["kind"] == "report":
             from .reports import generate_bundle
             with engine().begin() as conn:
                 set_tenant(conn, job["tenant_id"], mutation=True)
@@ -271,6 +300,8 @@ def process_once():
                 return stale
             if job["kind"] == "report":
                 change(conn, m.report_jobs, job["tenant_id"], job["resource_id"], status="failed", error=error)
+            elif job["kind"] in {"hostcheck", "endpoint_health"}:
+                change(conn, m.imports, job["tenant_id"], job["resource_id"], status=f"{job['kind']}_failed")
             else:
                 message = one(conn, m.message_plans, job["tenant_id"], m.message_plans.c.id == job["resource_id"])
                 _cancel_unsent(conn, job["tenant_id"], message, "sandbox dispatch failed before acceptance", error, "failed")

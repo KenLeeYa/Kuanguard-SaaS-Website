@@ -129,7 +129,7 @@ def settle(order_id: str, request: Request, ctx: Context = Depends(context)):
 
 
 @router.post("/webhooks/payments/sandbox")
-async def payment_webhook(request: Request, conn=Depends(get_connection)):
+async def payment_webhook(request: Request, conn=Depends(get_connection, scope="function")):
     if settings().app_env not in {"development", "test"} or settings().payment_provider != "sandbox":
         fail(404, "NOT_FOUND", "付款介面未啟用。")
     secret = settings().payment_webhook_secret

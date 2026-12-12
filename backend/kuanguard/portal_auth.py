@@ -45,7 +45,7 @@ class PortalStart(Input):
 
 
 @router.post("/auth/portal/start")
-def portal_start(payload: PortalStart, request: Request, response: Response, conn=Depends(get_connection)):
+def portal_start(payload: PortalStart, request: Request, response: Response, conn=Depends(get_connection, scope="function")):
     from .api import rate_limit
     rate_limit(request, "portal-start", 20)
     origin = request.headers.get("origin", "")
@@ -115,7 +115,7 @@ class DevComplete(Input):
 
 
 @router.post("/auth/portal/dev-complete")
-def dev_complete(payload: DevComplete, request: Request, conn=Depends(get_connection)):
+def dev_complete(payload: DevComplete, request: Request, conn=Depends(get_connection, scope="function")):
     from .api import rate_limit
     from .seed import PROFILES, fixed
     from .partner_setup import PARTNER_PROFILES
@@ -135,7 +135,7 @@ def dev_complete(payload: DevComplete, request: Request, conn=Depends(get_connec
 
 
 @router.get("/auth/portal/callback")
-def portal_callback(code: str, request: Request, conn=Depends(get_connection)):
+def portal_callback(code: str, request: Request, conn=Depends(get_connection, scope="function")):
     result = conn.execute(select(p.portal_login_intents).where(p.portal_login_intents.c.code_hash == digest(code)).with_for_update()).mappings().first()
     intent = dict(result) if result else None
     if not intent or intent["consumed_at"] or aware(intent["expires_at"]) <= m.now() or not intent["authenticated_at"]:

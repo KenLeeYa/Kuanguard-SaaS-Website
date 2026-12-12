@@ -21,14 +21,28 @@ async function forward(request: NextRequest, context: Context) {
   try { for (const [key, value] of Object.entries(portalHeaders(request.headers.get("host") || "", request.method, target.pathname + target.search))) headers.set(key, value); }
   catch { return Response.json({ detail: { code: "PORTAL_PROXY_PENDING", message: "網站入口尚未完成安全代理設定。" } }, { status: 503 }); }
   let body: ArrayBuffer | undefined;
+  const localAssessment = deploymentSurface() === "local" && ["internal/assessment-drafts/preview", "internal/assessment-drafts/download"].includes(path.join("/"));
+  const localEndpoint = deploymentSurface() === "local" && path.join("/") === "internal/endpoint-health/imports";
+  const bodyLimit = localAssessment ? 92000000 : localEndpoint ? 23000000 : 6000000;
   if (!["GET", "HEAD"].includes(request.method)) {
     const declared = Number(request.headers.get("content-length") || 0);
-    if (!Number.isFinite(declared) || declared > 6000000) return new Response("Payload too large", { status: 413 });
-    body = await request.arrayBuffer();
-    if (body.byteLength > 6000000) return new Response("Payload too large", { status: 413 });
+    if (!Number.isFinite(declared) || declared > bodyLimit) return new Response("Payload too large", { status: 413 });
+    if (localEndpoint && request.body) {
+      const reader = request.body.getReader(); const chunks: Uint8Array[] = []; let size = 0;
+      while (true) {
+        const { done, value } = await reader.read(); if (done) break;
+        size += value.byteLength;
+        if (size > bodyLimit) { await reader.cancel(); return new Response("Payload too large", { status: 413 }); }
+        chunks.push(value);
+      }
+      const bytes = new Uint8Array(size); let offset = 0;
+      for (const chunk of chunks) { bytes.set(chunk, offset); offset += chunk.byteLength; }
+      body = bytes.buffer;
+    } else body = await request.arrayBuffer();
+    if (body.byteLength > bodyLimit) return new Response("Payload too large", { status: 413 });
   }
   try {
-    const upstream = await fetch(target, { method: request.method, headers, body, cache: "no-store", redirect: "manual", signal: AbortSignal.timeout(30000) });
+    const upstream = await fetch(target, { method: request.method, headers, body, cache: "no-store", redirect: "manual", signal: AbortSignal.timeout(localAssessment ? 60000 : 30000) });
     const outgoing = new Headers();
     for (const key of ["content-type", "content-disposition", "location", "x-request-id", "x-content-type-options", "access-control-allow-origin", "access-control-allow-credentials", "access-control-allow-methods", "access-control-allow-headers"]) {
       const value = upstream.headers.get(key); if (value) outgoing.set(key, value);

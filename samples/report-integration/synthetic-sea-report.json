@@ -1,0 +1,97 @@
+{
+  "schemaVersion": "2.0",
+  "campaignName": "KUANGUARD synthetic bridge",
+  "sourceFile": "synthetic-sea-source",
+  "generatedAt": "2026-09-10T16:42:50.974Z",
+  "targetCount": 2,
+  "recipients": [
+    {
+      "email": "one@staff.example",
+      "recipientName": "合成人員",
+      "department": "合成部門",
+      "businessUnit": "合成總部",
+      "deliveryStatus": "observed_only",
+      "opened": false,
+      "clicked": true,
+      "attachmentOpened": false,
+      "trainingAcknowledged": false
+    }
+  ],
+  "events": [
+    {
+      "businessUnit": "合成總部",
+      "department": "合成部門",
+      "recipientName": "合成人員",
+      "email": "one@staff.example",
+      "subject": "合成主旨",
+      "attachmentName": "",
+      "occurredAt": "2026-09-11T01:30:00Z",
+      "action": "點閱連結",
+      "source": "synthetic-test",
+      "actorClass": "unknown",
+      "confidence": "medium",
+      "sourceIp": "192.0.2.1",
+      "userAgent": "Synthetic mail client"
+    }
+  ],
+  "aggregates": {
+    "businessUnits": [
+      {
+        "label": "合成總部",
+        "observedRecipients": 1,
+        "openedRecipients": 0,
+        "clickedRecipients": 1,
+        "attachmentOpenedRecipients": 0,
+        "trainingAcknowledgedRecipients": 0
+      }
+    ],
+    "departments": [
+      {
+        "label": "合成部門",
+        "observedRecipients": 1,
+        "openedRecipients": 0,
+        "clickedRecipients": 1,
+        "attachmentOpenedRecipients": 0,
+        "trainingAcknowledgedRecipients": 0
+      }
+    ],
+    "subjects": [
+      {
+        "label": "合成主旨",
+        "observedRecipients": 1,
+        "openedRecipients": 0,
+        "clickedRecipients": 1,
+        "attachmentOpenedRecipients": 0,
+        "trainingAcknowledgedRecipients": 0
+      }
+    ],
+    "attachments": []
+  },
+  "metrics": {
+    "eventCount": 1,
+    "targetCount": 2,
+    "deliveredCount": null,
+    "observedRecipients": 1,
+    "uniqueOpened": 0,
+    "uniqueClicked": 1,
+    "uniqueAttachmentOpened": 0,
+    "uniqueTrainingAcknowledged": 0,
+    "automatedEventCount": 0,
+    "humanEventCount": 0,
+    "formalOpenRate": 0,
+    "formalClickRate": 0.5,
+    "formalAttachmentOpenRate": 0,
+    "formalAcknowledgementRate": 0
+  },
+  "quality": {
+    "invalidEmailRows": 0,
+    "invalidTimestampRows": 0,
+    "exactDuplicateRows": 0,
+    "unknownActionRows": 0,
+    "automatedEventCount": 0,
+    "attachmentOpenWithoutNameRows": 0
+  },
+  "warnings": [
+    "未取得郵件伺服器 DSN／投遞證據；寄送端接受不等於實際送達。"
+  ]
+}

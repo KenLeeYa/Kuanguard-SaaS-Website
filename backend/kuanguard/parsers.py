@@ -17,7 +17,7 @@ from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 from defusedxml import ElementTree as SafeET
 from defusedxml.common import DefusedXmlException
 
-PARSER_VERSION = "kuanguard-parsers/1.0.0"
+PARSER_VERSION = "kuanguard-parsers/1.1.1"
 SCHEMA_VERSION = "1.0"
 MAX_BYTES = 10 * 1024 * 1024
 MAX_ROWS = 20000
@@ -102,7 +102,7 @@ def _severity(value):
     mapping = {"4": "Critical", "3": "High", "2": "Medium", "1": "Low", "0": "Informational",
                "none": "Informational", "info": "Informational", "informational": "Informational",
                "critical": "Critical", "high": "High", "medium": "Medium", "low": "Low",
-               "嚴重": "Critical", "高": "High", "中": "Medium", "低": "Low"}
+               "嚴重": "Critical", "高": "High", "中": "Medium", "低": "Low", "參考資訊": "Informational"}
     return mapping.get(_text(value).lower(), "Unknown")
 
 
@@ -118,7 +118,7 @@ def _port(value):
     return port
 
 
-def _finding(source_id, asset, title, severity, description="", solution="", **extra):
+def _finding(source_id, asset, title, severity, description="", solution="", *, evidence_limit=MAX_TEXT, **extra):
     if not _text(source_id) or not _text(title):
         raise ImportRejected("MISSING_FINDING_ID_OR_TITLE: 缺少來源編號或名稱")
     location = _text(extra.pop("location", ""))
@@ -131,7 +131,7 @@ def _finding(source_id, asset, title, severity, description="", solution="", **e
               "location": display_location(location), "location_hash": _digest(location), **extra}
     result["port"] = _port(result.get("port"))
     result["protocol"] = _text(result.get("protocol", "")).lower()
-    result["evidence"] = _text(result.get("evidence", ""))
+    result["evidence"] = _text(result.get("evidence", ""), evidence_limit)
     return result
 
 
@@ -148,23 +148,36 @@ def _coverage(rows, planned_assets, findings):
     return [{"asset": asset, "status": status} for asset, status in sorted(result.items())]
 
 
-def _csv(text, service):
+def _csv(text, service, max_rows=MAX_ROWS):
     csv.field_size_limit(MAX_TEXT)
     reader = csv.DictReader(io.StringIO(text, newline=""))
     headers = reader.fieldnames or []
     if len(headers) != len(set(headers)):
         raise ImportRejected("DUPLICATE_CSV_HEADER: CSV 欄名重複")
     required = {"Plugin ID", "Host", "Risk", "Name"} if service == "VA" else {"Issue ID", "URL", "Severity", "Name"}
+    legacy = service == "WVA" and {"Plugin", "Plugin Name", "Severity", "TargetUrl"}.issubset(headers)
+    normalized = {"plugin_id", "name", "severity", "target"}.issubset(headers)
+    if legacy:
+        required = {"Plugin", "Plugin Name", "Severity", "TargetUrl"}
+    elif normalized:
+        required = {"plugin_id", "name", "severity", "target"}
     if not required.issubset(headers):
         raise ImportRejected("UNSUPPORTED_CSV_SCHEMA: 缺少必要欄位 " + ", ".join(sorted(required - set(headers))))
     findings, coverage = [], []
     for row_number, row in enumerate(reader, 2):
-        if row_number > MAX_ROWS + 1:
+        if row_number > max_rows + 1:
             raise ImportRejected("TOO_MANY_ROWS: 超過匯入筆數限制")
         if None in row or any(v is None for v in row.values()):
             raise ImportRejected(f"MALFORMED_CSV_ROW: 第 {row_number} 列欄數不符")
         if not any(row.values()):
             continue
+        if normalized:
+            row = {**row, "Plugin ID": row["plugin_id"], "Host": row["target"], "Risk": row["severity"],
+                   "Issue ID": row["plugin_id"], "URL": row["target"], "Name": row["name"], "Severity": row["severity"],
+                   "Description": row.get("description", ""), "Solution": row.get("solution", ""),
+                   "Port": row.get("port", ""), "Protocol": row.get("protocol", "")}
+        elif legacy:
+            row = {**row, "Issue ID": row["Plugin"], "URL": row["TargetUrl"], "Name": row["Plugin Name"]}
         if service == "VA":
             item = _finding(row["Plugin ID"], row["Host"], row["Name"], row["Risk"], row.get("Description", row.get("Synopsis", "")),
                             row.get("Solution", ""), port=row.get("Port"), protocol=row.get("Protocol", ""),
@@ -172,14 +185,19 @@ def _csv(text, service):
         else:
             item = _finding(row["Issue ID"], row["URL"], row["Name"], row["Severity"], row.get("Description", ""),
                             row.get("Solution", ""), location=row["URL"], http_method=_text(row.get("Method", "")).upper(),
-                            parameter=_text(row.get("Parameter", "")), method="appscan", evidence=row.get("Evidence", ""))
+                            parameter=_text(row.get("Parameter", "")), method="appscan", evidence=row.get("Evidence", ""),
+                            port=row.get("Port"), protocol=row.get("Protocol", ""))
         findings.append(item)
         # This is a KUANGUARD extension, not a property inferred from Nessus finding rows.
         if row.get("Coverage Status"):
             coverage.append({"asset": item["asset"], "status": row["Coverage Status"]})
-    return findings, coverage, {"format": "nessus-csv" if service == "VA" else "wva-all-csv",
+    source_format = "reporttool-normalized-csv" if normalized else "reporttool-wva-csv" if legacy else "nessus-csv" if service == "VA" else "wva-all-csv"
+    warnings = ["CSV 本身僅列發現；未明示 Coverage Status 的資產不視為完整檢測。"]
+    if normalized or legacy:
+        warnings.append("舊工具 CSV 可能已略過資訊／未知風險與原始證據；此匯入無法還原，請併核原始掃描檔。")
+    return findings, coverage, {"format": source_format,
                                 "coverage_evidence": "explicit Coverage Status column only", "raw_rows": len(findings)}, [
-        "CSV 本身僅列發現；未明示 Coverage Status 的資產不視為完整檢測。"]
+        *warnings]
 
 
 def _local_name(tag):
@@ -201,7 +219,7 @@ def _xml(text):
     return root
 
 
-def _nessus(text):
+def _nessus(text, evidence_limit=MAX_TEXT):
     root = _xml(text)
     if root.tag != "NessusClientData_v2":
         raise ImportRejected("UNSUPPORTED_NESSUS_SCHEMA: 僅支援 NessusClientData_v2")
@@ -224,13 +242,15 @@ def _nessus(text):
                                      item.findtext("description", ""), item.findtext("solution", ""),
                                      port=item.get("port"), protocol=item.get("protocol", ""),
                                      evidence=item.findtext("plugin_output", ""), cve=", ".join(n.text or "" for n in item.findall("cve")),
-                                     method="nessus"))
+                                     method="nessus", evidence_limit=evidence_limit))
     return findings, coverage, {"format": "nessus-xml", "source_schema": "NessusClientData_v2",
                                 "coverage_evidence": "HOST_START and HOST_END; failed status takes precedence", "raw_rows": len(findings)}, []
 
 
 def _appscan(text):
     root = _xml(text)
+    if root.tag == "xml-report":
+        return _appscan_groups(root)
     # Known structure only. A vendor version number alone never enables an unverified layout.
     version = root.get("schemaVersion", "")
     if root.tag != "XmlReport" or version != "kuanguard-appscan-1":
@@ -247,6 +267,57 @@ def _appscan(text):
                                 "vendor_version": _text(root.get("productVersion", "unknown")), "raw_rows": len(findings),
                                 "native_appscan_compatibility": "pending_real_vendor_fixture"}, [
         "AppScan 僅支援明確的 KUANGUARD 映射 profile；未宣稱原生 HCL 或 IBM XML 版本已完成相容驗證。"]
+
+
+def _appscan_groups(root):
+    """Reference-group profile observed in ReportTool 1.0.10; never infer scan completion."""
+    def group(name, required=False):
+        nodes = root.findall(name)
+        if len(nodes) > 1 or (required and not nodes):
+            raise ImportRejected("APPSCAN_GROUP_INVALID: 缺少或重複必要參照群組")
+        result = {}
+        for node in nodes:
+            for item in node:
+                identity = _text(item.get("id"), 500)
+                if item.tag != "item" or not identity or identity in result:
+                    raise ImportRejected("APPSCAN_REFERENCE_INVALID: 參照編號缺漏、重複或格式不符")
+                result[identity] = item
+        return result
+
+    def text_at(node, path):
+        child = node.find(path)
+        return _text("\n".join(child.itertext())) if child is not None else ""
+
+    def referenced(mapping, identity):
+        if identity not in mapping:
+            raise ImportRejected("APPSCAN_REFERENCE_MISSING: 弱點參照無法解析，未匯入部分資料")
+        return mapping[identity]
+
+    urls = group("url-group", True)
+    types = group("issue-type-group", True)
+    advisories = group("advisory-group")
+    fixes = group("fix-recommendation-group")
+    issues = group("issue-group", True)
+    findings, warnings = [], ["AppScan URL／弱點清單不代表完整掃描覆蓋；請另核掃描範圍、完成狀態及 variant 原始證據。"]
+    for identity, issue in issues.items():
+        plugin = text_at(issue, "issue-type/ref")
+        issue_type = referenced(types, plugin)
+        url = text_at(referenced(urls, text_at(issue, "url/ref")), "name")
+        advisory_ref = text_at(issue, "advisory/ref") or text_at(issue_type, "advisory/ref")
+        fix_ref = text_at(issue_type, "fix-recommendation/ref")
+        advisory = referenced(advisories, advisory_ref) if advisory_ref else advisories.get(plugin)
+        fix = referenced(fixes, fix_ref) if fix_ref else fixes.get(plugin)
+        description = text_at(advisory, ".//testTechnicalDescription") if advisory is not None else ""
+        solution = text_at(fix, ".//fixRecommendation") if fix is not None else ""
+        findings.append(_finding(plugin, url, text_at(issue_type, "name"), text_at(issue, "severity"),
+                                 description, solution, location=url, method="appscan",
+                                 source_issue_id=identity, source_fingerprint=_digest([identity, url]),
+                                 variant_count=len(issue.findall("variant-group/item"))))
+    # Even zero-finding URLs are only discovered scope, not proof of successful coverage.
+    coverage = [{"asset": text_at(node, "name"), "status": "insufficient"} for node in urls.values()]
+    return findings, coverage, {"format": "appscan-reference-xml", "source_schema": "reporttool-1.0.10-reference-groups",
+                                "raw_rows": len(issues), "native_appscan_compatibility": "observed_reference_group_profile_only",
+                                "evidence_policy": "variant HTTP evidence retained in quarantined source, not rendered"}, warnings
 
 
 def _json(text):
@@ -390,14 +461,15 @@ def _sarif(text):
                                 "subservices": ["SAST result import"]}, warnings
 
 
-def parse_assessment(filename: str, content: bytes, service_code: str, planned_assets: list[str]) -> dict:
+def parse_assessment(filename: str, content: bytes, service_code: str, planned_assets: list[str], *,
+                     max_bytes=MAX_BYTES, max_rows=MAX_ROWS, nessus_evidence_limit=MAX_TEXT) -> dict:
     """Return an auditable preview. Invalid input returns errors with no partial data."""
     result = {"schema_version": SCHEMA_VERSION, "parser_version": PARSER_VERSION,
               "source_hash": hashlib.sha256(content).hexdigest(), "findings": [], "coverage": [],
               "errors": [], "warnings": [], "metadata": {"source_bytes": len(content), "service_code": service_code}}
     try:
-        if len(content) > MAX_BYTES:
-            raise ImportRejected("FILE_TOO_LARGE: 單檔限制 10 MiB")
+        if len(content) > max_bytes:
+            raise ImportRejected(f"FILE_TOO_LARGE: 單檔限制 {max_bytes // 1024 // 1024} MiB")
         if not content:
             raise ImportRejected("EMPTY_FILE: 檔案是空的")
         if content.startswith((b"PK\x03\x04", b"PK\x05\x06", b"\x1f\x8b", b"MZ")):
@@ -406,15 +478,15 @@ def parse_assessment(filename: str, content: bytes, service_code: str, planned_a
             raise ImportRejected("TOO_MANY_ASSETS")
         suffix = PurePosixPath(filename.replace("\\", "/")).suffix.lower()
         text = content.decode("utf-8-sig", errors="strict")
-        routes = {("VA", ".csv"): lambda: _csv(text, "VA"), ("VA", ".nessus"): lambda: _nessus(text),
-                  ("WVA", ".csv"): lambda: _csv(text, "WVA"), ("WVA", ".xml"): lambda: _appscan(text),
-                  ("WEBVA", ".csv"): lambda: _csv(text, "WVA"), ("WEBVA", ".xml"): lambda: _appscan(text),
+        routes = {("VA", ".csv"): lambda: _csv(text, "VA", max_rows), ("VA", ".nessus"): lambda: _nessus(text, nessus_evidence_limit),
+                  ("WVA", ".csv"): lambda: _csv(text, "WVA", max_rows), ("WVA", ".xml"): lambda: _appscan(text),
+                  ("WEBVA", ".csv"): lambda: _csv(text, "WVA", max_rows), ("WEBVA", ".xml"): lambda: _appscan(text),
                   ("SHC", ".json"): lambda: _shc(text), ("PT", ".json"): lambda: _pt(text),
                   ("SOURCE", ".sarif"): lambda: _sarif(text), ("SOURCE", ".json"): lambda: _sarif(text)}
         if (service_code, suffix) not in routes:
             raise ImportRejected("UNSUPPORTED_FORMAT: 服務與檔案格式不相容")
         findings, rows, metadata, warnings = routes[(service_code, suffix)]()
-        if len(findings) > MAX_ROWS:
+        if len(findings) > max_rows:
             raise ImportRejected("TOO_MANY_FINDINGS")
         unique, duplicates = {}, []
         for finding in findings:
@@ -428,6 +500,15 @@ def parse_assessment(filename: str, content: bytes, service_code: str, planned_a
             if fingerprint in unique:
                 if unique[fingerprint]["severity"] != finding["severity"]:
                     raise ImportRejected("CONFLICTING_DUPLICATE: 相同發現識別有不同風險，需明確解決後匯入")
+                original = unique[fingerprint]
+                variant_fields = ("title", "description", "solution", "evidence", "cve")
+                variant = {key: finding.get(key, "") for key in variant_fields}
+                first = {key: original.get(key, "") for key in variant_fields}
+                if variant != first:
+                    variants = original.setdefault("source_variants", [first])
+                    if variant not in variants:
+                        variants.append(variant)
+                    warnings.append("相同實例的不同來源文字／CVE／證據已保留於 source_variants，未自動判定哪一筆正確。")
                 duplicates.append({"fingerprint": fingerprint, "source_id": finding["source_id"], "reason": "same occurrence identity"})
             else:
                 unique[fingerprint] = finding
@@ -435,6 +516,7 @@ def parse_assessment(filename: str, content: bytes, service_code: str, planned_a
                 warnings.append(f"來源 {finding['source_id']} 缺少可識別嚴重度，保留 Unknown。")
         result.update(findings=list(unique.values()), coverage=_coverage(rows, planned_assets, findings), warnings=sorted(set(warnings)))
         result["metadata"].update(metadata, valid_rows=len(unique), duplicate_rows=len(duplicates), duplicate_audit=duplicates,
+                                   raw_severity_counts={level: sum(f["severity"] == level for f in findings) for level in SEVERITIES},
                                    planned_assets=sorted({normalize_asset(a) for a in planned_assets}))
     except (ImportRejected, DefusedXmlException, SafeET.ParseError, UnicodeDecodeError, csv.Error, json.JSONDecodeError,
             ValueError, TypeError, KeyError, AttributeError, RecursionError) as exc:

@@ -1,6 +1,6 @@
 # 集中啟用清單
 
-2026-09-10 資安稽核補充：此表列外部帳戶／權利／決策，**不代表所有 provider 程式已完成**。仍需實作的 Gophish、影片／課程上架、支付／發票、R2、企業 onboarding、公平排隊與外部監控，集中見 [SECURITY_PHASE_STATUS 的 ENG-01～07](SECURITY_PHASE_STATUS.md)。原帳戶／方案／價格 readback 是歷史收據，正式動作前需重新核實；本輪沒有變更遠端資源。
+2026-09-10 資安稽核補充：此表列外部帳戶／權利／決策，**不代表所有 provider 程式已完成**。仍需實作的 SEA 正式寄送聯動、影片／課程上架、支付／發票、R2、企業 onboarding、公平排隊與外部監控，集中見 [SECURITY_PHASE_STATUS 的 ENG-01～07](SECURITY_PHASE_STATUS.md)。原帳戶／方案／價格 readback 是歷史收據，正式動作前需重新核實；本輪沒有變更遠端資源。
 
 更新：2026-09-10 v1.1。單一 owner 共用既有 Cloudflare Account / Vercel Team / Supabase Org 已核定；三個管理範圍均已 live readback，Cloudflare Account Token active，Vercel／Supabase 方案為 Pro。下列項目不阻擋本機實作，但目前不能宣稱正式七服務上線。提供秘密時使用 secret manager / 環境配置，不貼入 repo、issue、聊天或測試輸出。已完成本機開發的部分不需逐 Phase 再次批准。
 
@@ -15,7 +15,7 @@
 | ACT-07 | 企業 IdP／OIDC/SAML 設定、redirect allowlist、MFA policy、員工名單 | 租戶管理者＋維運 | IdP console／secret manager；不使用 development profile 登入 | 真實 login/logout/callback、MFA、停權與支援權到期 |
 | ACT-08 | 正式支付／發票供應商、商店資格、預付點數政策、退款及稅務核定 | 財務＋商店持有人 | provider secret manager／版本化 billing policy | sandbox signature/金額/幣別/乱序/退款驗證，再做核准正式小額測試 |
 | ACT-09 | 通知與演練寄送分流、用途許可、核准測試信箱／名單、寄送額度 | 業務＋活動授權者＋維運 | 獨立 mail adapter 設定及 allowlist | 指定信箱往返、SPF/DKIM/DMARC、unknown outcome/bounce/取消對帳 |
-| ACT-10 | 既有 Gophish 最新原始碼／版本、合法使用權與正式連線 | 系統持有人 | 獨立私有 repo/受限 API；key 不下發 browser | 真實 adapter contract、無密碼收集、accepted-after-crash 與事件對帳 |
+| ACT-10 | 原生 SEA local-awareness-platform 版本、素材權利與 tenant-cell 正式綁定 | 系統持有人 | 獨立 cell DB／vault／報告、服務身分與受限 API；secret 不下發 browser | 本機報告唯讀連接已有實作；正式 dispatch、撤銷、accepted-after-crash 與事件對帳仍需驗收 |
 | ACT-11 | 七服務合法去識別樣本、正式模板、核定字型與輸出對照 | 工程／覆核／內容權利人 | 受限樣本與模板庫；不得搬原公司品牌或統計 | 七服務 initial/retest、DOCX/PDF/PPTX/XLSX 逐頁 QA 與 snapshot 數字一致 |
 | ACT-12 | 合法課程／教材／題庫／字幕、課程單價、完課政策及企業點數政策 | 教材權利人＋營運 | 管理後台版本化上架與政策設定 | 真實影片與字幕、首次啟動扣點、續看、測驗、證書及補救派課 |
 | ACT-13 | 法定公司資訊、商標／Logo、地址、客服窗口、合約／資料保存條款 | 公司負責人 | 品牌／政策管理設定 | 正式文案／聯絡資訊／合約覆核；取消示範與未核定主張 |

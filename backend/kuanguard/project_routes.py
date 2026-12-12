@@ -11,6 +11,7 @@ from sqlalchemy import delete
 
 from . import entitlements, models as m
 from .catalog import SERVICE_CODES
+from .workspace_query import WorkspaceQuery, finding_view
 from .config import settings
 from .db import add, all_rows, aware, change, one
 from .project_execution import dispatch_view, reserve_schedule, router as execution_router, task_views
@@ -223,9 +224,9 @@ def detail_project(ctx, project_id, employee=False):
 
 
 @router.get("/customer/projects")
-def customer_projects(ctx: Context = Depends(context), page: int = Query(1, ge=1), page_size: int = Query(25, ge=1, le=100)):
+def customer_projects(ctx: Context = Depends(context), page: int = Query(1, ge=1), page_size: int = Query(25, ge=1, le=100), search: WorkspaceQuery = Depends()):
     ctx.require("customer_contact")
-    return paged(project_rows(ctx), page, page_size)
+    return search.apply(project_rows(ctx), page, page_size, ["name", "company_name", "year", "status"])
 
 
 @router.get("/customer/projects/{project_id}")
@@ -235,9 +236,18 @@ def customer_project(project_id: str, ctx: Context = Depends(context)):
 
 
 @router.get("/internal/projects")
-def internal_projects(ctx: Context = Depends(context), page: int = Query(1, ge=1), page_size: int = Query(25, ge=1, le=100)):
+def internal_projects(ctx: Context = Depends(context), page: int = Query(1, ge=1), page_size: int = Query(25, ge=1, le=100), search: WorkspaceQuery = Depends()):
     internal(ctx)
-    return paged(project_rows(ctx), page, page_size)
+    return search.apply(project_rows(ctx), page, page_size, ["name", "company_name", "year", "status"])
+
+
+@router.get("/internal/batches/{batch_id}")
+def batch_context(batch_id: str, ctx: Context = Depends(context)):
+    internal(ctx)
+    batch = ctx.batch(batch_id)
+    project = ctx.project(batch["project_id"])
+    return {**batch, "project_name": project["name"], "company_name": project["company_name"],
+            "requires_independent_review": project["requires_independent_review"]}
 
 
 @router.get("/internal/projects/{project_id}")
@@ -527,10 +537,10 @@ def create_report_job(payload: ReportInput, request: Request, ctx: Context = Dep
 
 
 @router.get("/internal/report-jobs")
-def list_report_jobs(ctx: Context = Depends(context)):
+def list_report_jobs(ctx: Context = Depends(context), page: int = Query(1, ge=1), page_size: int = Query(25, ge=1, le=100), search: WorkspaceQuery = Depends()):
     internal(ctx, "engineer", "reviewer")
     ids = [row["id"] for row in batch_rows(ctx)]
-    return paged(all_rows(ctx.conn, m.report_jobs, ctx.tenant_id, m.report_jobs.c.batch_id.in_(ids)))
+    return search.apply(all_rows(ctx.conn, m.report_jobs, ctx.tenant_id, m.report_jobs.c.batch_id.in_(ids)), page, page_size, ['status', 'batch_id'])
 
 
 @router.get("/internal/report-jobs/{job_id}")
@@ -538,7 +548,9 @@ def report_job_detail(job_id: str, ctx: Context = Depends(context)):
     internal(ctx, "engineer", "reviewer")
     job = owned(ctx, m.report_jobs, job_id)
     ctx.batch(job["batch_id"])
-    return {**job, "snapshot": owned(ctx, m.snapshots, job["snapshot_id"])["dataset"]}
+    queue = one(ctx.conn, m.jobs, ctx.tenant_id, m.jobs.c.resource_id == job_id, m.jobs.c.kind == "report")
+    return {**job, "snapshot": owned(ctx, m.snapshots, job["snapshot_id"])["dataset"],
+            "queue_job_id": queue["id"] if queue else None, "queue_status": queue["status"] if queue else None}
 
 
 @router.get("/internal/report-jobs/{job_id}/download/{format}")
@@ -623,14 +635,9 @@ def download_report(publication_id: str, format: str, ctx: Context = Depends(con
 
 
 @router.get("/customer/findings")
-def customer_findings(ctx: Context = Depends(context), page: int = Query(1, ge=1), page_size: int = Query(25, ge=1, le=100), severity: str | None = None):
+def customer_findings(ctx: Context = Depends(context), page: int = Query(1, ge=1), page_size: int = Query(25, ge=1, le=100), severity: str | None = None, service_code: str | None = None, view: Literal["findings", "assets"] = "findings", asset: str | None = Query(None, max_length=500), search: WorkspaceQuery = Depends()):
     ctx.require("customer_contact")
-    rows = published_findings(ctx)
-    if severity:
-        if severity not in {"Critical", "High", "Medium", "Low", "Informational", "Unknown"}:
-            fail(422, "INVALID_FILTER", "無效風險篩選。")
-        rows = [row for row in rows if row["severity"] == severity]
-    return paged(rows, page, page_size)
+    return finding_view(published_findings(ctx), search, page, page_size, view, severity, service_code, asset)
 
 
 @router.get("/customer/findings/{finding_id}")
@@ -644,10 +651,15 @@ def customer_finding(finding_id: str, ctx: Context = Depends(context)):
 
 
 @router.get("/internal/findings")
-def internal_findings(ctx: Context = Depends(context), page: int = Query(1, ge=1), page_size: int = Query(25, ge=1, le=100), batch_id: str | None = None, service_code: str | None = None):
+def internal_findings(ctx: Context = Depends(context), page: int = Query(1, ge=1), page_size: int = Query(25, ge=1, le=100), batch_id: str | None = None, service_code: str | None = None, severity: str | None = None, view: Literal["findings", "assets"] = "findings", asset: str | None = Query(None, max_length=500), search: WorkspaceQuery = Depends()):
     internal(ctx, "engineer", "reviewer")
-    allowed = [row["id"] for row in batch_rows(ctx) if (not batch_id or row["id"] == batch_id) and (not service_code or row["service_code"] == service_code)]
-    return paged(all_rows(ctx.conn, m.findings, ctx.tenant_id, m.findings.c.batch_id.in_(allowed)), page, page_size)
+    if batch_id:
+        ctx.batch(batch_id)
+    batches = {row["id"]: row for row in batch_rows(ctx) if not batch_id or row["id"] == batch_id}
+    rows = [{**row, "service_code": batches[row["batch_id"]]["service_code"],
+             "project_id": batches[row["batch_id"]]["project_id"]}
+            for row in all_rows(ctx.conn, m.findings, ctx.tenant_id, m.findings.c.batch_id.in_(batches))]
+    return finding_view(rows, search, page, page_size, view, severity, service_code, asset)
 
 
 @router.post("/customer/findings/{finding_id}/replies")
@@ -703,18 +715,42 @@ def acceptance(project_id: str, payload: AcceptanceInput, request: Request, ctx:
 
 
 @router.get("/internal/leads")
-def leads(ctx: Context = Depends(context)):
+def leads(ctx: Context = Depends(context), page: int = Query(1, ge=1), page_size: int = Query(25, ge=1, le=100), search: WorkspaceQuery = Depends()):
     internal(ctx, "pm")
-    return paged(all_rows(ctx.conn, m.leads))
+    if ctx.partner_id:
+        fail(403, "FORBIDDEN", "合作夥伴不能讀取平台詢價池。")
+    return search.apply(all_rows(ctx.conn, m.leads), page, page_size, ['company', 'contact_name', 'services', 'status'])
 
 
 @router.get("/internal/quotes")
-def internal_quotes(ctx: Context = Depends(context)):
+def internal_quotes(ctx: Context = Depends(context), page: int = Query(1, ge=1), page_size: int = Query(25, ge=1, le=100), search: WorkspaceQuery = Depends()):
     internal(ctx, "pm", "finance")
-    return paged(all_rows(ctx.conn, m.quotes, ctx.tenant_id))
+    return search.apply(all_rows(ctx.conn, m.quotes, ctx.tenant_id), page, page_size, ['title', 'status'])
+
+
+@router.get("/internal/leads/{lead_id}")
+def lead_detail(lead_id: str, ctx: Context = Depends(context)):
+    internal(ctx, "pm")
+    row = one(ctx.conn, m.leads, None, m.leads.c.id == lead_id)
+    if ctx.partner_id or not row:
+        fail(404, "LEAD_NOT_FOUND", "找不到可關聯的需求。")
+    return row
+
+
+@router.get("/internal/leads/{lead_id}/workspace")
+def lead_workspace(lead_id: str, ctx: Context = Depends(context)):
+    lead = lead_detail(lead_id, ctx)
+    quotes = all_rows(ctx.conn, m.quotes, ctx.tenant_id, m.quotes.c.lead_id == lead_id)
+    contracts = all_rows(ctx.conn, m.contracts, ctx.tenant_id, m.contracts.c.quote_id.in_([q["id"] for q in quotes]))
+    projects = [p for p in project_rows(ctx) if p["contract_id"] in {c["id"] for c in contracts}]
+    return {"lead": lead, "quotes": quotes, "contracts": contracts, "projects": projects,
+            "communication": [{"id": lead["id"], "created_at": lead["created_at"], "text": lead["scope"], "kind": "官網詢價"}],
+            "next_action": "確認需求與報價版本"}
 
 
 def save_quote(ctx, payload, family_id=None, version=1):
+    if payload.lead_id and (ctx.partner_id or not one(ctx.conn, m.leads, None, m.leads.c.id == payload.lead_id)):
+        fail(404, "LEAD_NOT_FOUND", "找不到可關聯的需求。")
     if not set(payload.services).issubset(SERVICE_CODES) or aware(payload.valid_until) <= m.now():
         fail(422, "INVALID_QUOTE", "報價服務或效期無效。")
     return add(ctx.conn, m.quotes, ctx.tenant_id, family_id=family_id or m.uid(), version=version,

@@ -1,0 +1,170 @@
+{
+  "schemaVersion": 1,
+  "product": {
+    "name": "HostCheck",
+    "version": "0.3.0"
+  },
+  "runId": "20260827t010000000z-1111111111",
+  "generatedAt": "2026-08-27T01:00:00.000Z",
+  "status": "completed",
+  "engagement": {
+    "engagementId": "DEMO-ENGAGEMENT-2026",
+    "assetId": "DEMO-WS-001"
+  },
+  "profile": "commercial-offline",
+  "host": {
+    "computerName": "id-demo-workstation",
+    "osArchitecture": "64-bit",
+    "processArchitecture": "AMD64"
+  },
+  "privacy": {
+    "redactionApplied": true,
+    "identityPseudonymized": true,
+    "ipAddressesMasked": true,
+    "pseudonymsStableAcrossRuns": true
+  },
+  "collectors": [
+    { "id": "system", "status": "completed", "durationMs": 110, "error": null },
+    { "id": "firewall", "status": "completed", "durationMs": 95, "error": null },
+    { "id": "updates", "status": "completed", "durationMs": 180, "error": null }
+  ],
+  "findings": [
+    {
+      "id": "HC-FW-001",
+      "rulePack": {
+        "id": "hostcheck-core-windows",
+        "version": "1.0.0",
+        "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      },
+      "category": "firewall",
+      "severity": "high",
+      "title": "Windows Firewall profile is disabled",
+      "description": "At least one Windows Firewall profile is disabled.",
+      "recommendation": "Enable every applicable firewall profile and review inbound allow rules.",
+      "evidence": [
+        { "path": "firewall.profiles", "observed": "3 item(s) reviewed" }
+      ]
+    },
+    {
+      "id": "HC-UPD-001",
+      "rulePack": {
+        "id": "hostcheck-core-windows",
+        "version": "1.0.0",
+        "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      },
+      "category": "patch-management",
+      "severity": "low",
+      "title": "A reboot is pending",
+      "description": "The host has one or more pending reboot indicators.",
+      "recommendation": "Schedule a controlled reboot and confirm that update installation completes successfully.",
+      "evidence": [
+        { "path": "updates.pendingReboot", "observed": true }
+      ]
+    }
+  ],
+  "ruleCoverage": {
+    "summary": {
+      "passed": 1,
+      "findings": 2,
+      "notEvaluated": 0
+    },
+    "items": [
+      {
+        "ruleId": "HC-FW-001",
+        "rulePackId": "hostcheck-core-windows",
+        "rulePackVersion": "1.0.0",
+        "rulePackSha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "disposition": "finding"
+      },
+      {
+        "ruleId": "HC-POL-001",
+        "rulePackId": "hostcheck-core-windows",
+        "rulePackVersion": "1.0.0",
+        "rulePackSha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "disposition": "passed"
+      },
+      {
+        "ruleId": "HC-UPD-001",
+        "rulePackId": "hostcheck-core-windows",
+        "rulePackVersion": "1.0.0",
+        "rulePackSha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "disposition": "finding"
+      }
+    ]
+  },
+  "facts": {
+    "software": {
+      "items": [
+        {
+          "displayName": "Adobe Flash Player 32 PPAPI",
+          "displayVersion": "32.0.0.465",
+          "publisher": "Adobe",
+          "installDate": "20201208",
+          "architecture": "32-bit",
+          "source": "uninstall-registry"
+        },
+        {
+          "displayName": "Adobe Acrobat (64-bit)",
+          "displayVersion": "24.002.20895",
+          "publisher": "Adobe",
+          "installDate": "20260801",
+          "architecture": "64-bit",
+          "source": "uninstall-registry"
+        },
+        {
+          "displayName": "Eclipse Temurin JRE with Hotspot 17",
+          "displayVersion": "17.0.12.7",
+          "publisher": "Eclipse Adoptium",
+          "installDate": "20260715",
+          "architecture": "64-bit",
+          "source": "uninstall-registry"
+        }
+      ],
+      "officeClickToRun": [
+        {
+          "displayName": "Microsoft 365 Apps for enterprise",
+          "displayVersion": "16.0.17928.20114",
+          "publisher": "Microsoft Corporation",
+          "architecture": "x64",
+          "installDate": null,
+          "updateChannel": "Current Channel",
+          "source": "office-click-to-run"
+        }
+      ],
+      "javaRuntimes": [
+        {
+          "displayName": "Java Runtime Environment",
+          "displayVersion": "1.8.0_421",
+          "publisher": "Java",
+          "architecture": "32-bit",
+          "installDate": null,
+          "source": "java-registry"
+        }
+      ]
+    },
+    "endpointProtection": {
+      "available": true,
+      "provider": "Microsoft Defender",
+      "antivirusEnabled": true,
+      "realTimeProtectionEnabled": true,
+      "productVersion": "4.18.26070.2004",
+      "engineVersion": "1.1.26070.1",
+      "antivirusSignatureVersion": "1.437.100.0",
+      "antivirusSignatureLastUpdated": "2026-08-27T00:30:00.000Z",
+      "products": []
+    },
+    "updates": {
+      "lastSuccessfulUpdateAt": "2026-08-15T03:00:00.000Z",
+      "service": {
+        "state": "Running",
+        "startMode": "Auto"
+      },
+      "pendingReboot": true
+    }
+  },
+  "limitations": [
+    "Automated results require qualified human review.",
+    "Not evaluated does not mean compliant.",
+    "This sample contains no real host or customer data."
+  ]
+}

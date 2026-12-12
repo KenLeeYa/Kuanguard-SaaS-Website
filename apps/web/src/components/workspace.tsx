@@ -1,8 +1,15 @@
 "use client";
 
 import Link from "./guarded-link";
+import { FindingsWorkspace } from "./findings-workspace";
+import { WorkspaceFormState } from "./workspace-form-state";
+import { WorkspaceContext } from "./workspace-context";
+import { RoleWorkbench } from "./role-workbench";
+import { CrmWorkspace } from "./crm-workspace";
+import { WorkspaceShortcuts } from "./workspace-shortcuts";
+import { useWorkspaceParam } from "@/lib/workspace-state";
 import { useRouter } from "next/navigation";
-import { useState, type ComponentType, type ReactNode } from "react";
+import { useEffect, useState, type ComponentType, type ReactNode } from "react";
 import { AlertCircle, Bell, BookOpen, BriefcaseBusiness, Building2, CalendarDays, ChartNoAxesCombined, ClipboardCheck, CreditCard, FileCheck2, FileInput, FileText, FolderKanban, Gauge, HelpCircle, Layers3, LayoutDashboard, ListChecks, LockKeyhole, LogOut, Mail, Menu, Settings2, ShieldCheck, Unplug, Users, Wallet } from "lucide-react";
 import { ApiError, confirmFormNavigation, dateOnly, dateTime, items, useMutation, useResource, useSession } from "@/lib/api";
 import { serviceName } from "@/lib/catalog";
@@ -20,6 +27,8 @@ import { CustomerDataPage, InternalLifecycle } from "./data-lifecycle";
 import { LearnerManagement } from "./learner-management";
 import { DispatchPage } from "./dispatch-page";
 import { ProjectCostsPage } from "./project-execution";
+import { HostCheckWorkbench } from "./hostcheck-workbench";
+import { EndpointHealthWorkbench } from "./endpoint-health-workbench";
 
 type NavItem = { href: string; label: string; icon: ComponentType<{ size?: number }>; roles: string[]; group?: string; allRoles?: boolean };
 export const customerNav: NavItem[] = [
@@ -54,6 +63,8 @@ export const internalNav: NavItem[] = [
   { href: "/admin/imports", label: "資料匯入", icon: FileInput, roles: ["engineer"], group: "技術處理與交付" },
   { href: "/admin/review", label: "技術覆核", icon: ClipboardCheck, roles: ["reviewer"] },
   { href: "/admin/shc", label: "系統健診結果", icon: ListChecks, roles: ["engineer", "reviewer"] },
+  { href: "/admin/hostcheck", label: "HostCheck 證據分析", icon: ShieldCheck, roles: ["engineer", "reviewer", "pm"] },
+  { href: "/admin/endpoint-health", label: "EndpointHealth 分析", icon: ShieldCheck, roles: ["engineer", "reviewer", "pm"] },
   { href: "/admin/pt", label: "滲透測試結果", icon: ShieldCheck, roles: ["engineer", "reviewer"] },
   { href: "/admin/source", label: "源碼檢測結果", icon: Layers3, roles: ["engineer", "reviewer"] },
   { href: "/admin/retests", label: "複測申請與驗證", icon: ShieldCheck, roles: ["pm", "engineer", "reviewer"] },
@@ -81,23 +92,45 @@ function ProductionLogin() {
   const enabled = items(provider.data).filter(p => typeof p.url === "string" && p.url.startsWith("/api/auth/") && !p.url.includes("//"));
   return enabled.length ? <div className="form-stack section-gap">{enabled.map(p => <a className="button" key={p.id} href={p.url}>{p.label}</a>)}</div> : <Notice>正式企業身份驗證尚未啟用。請由管理者完成 IdP 設定及企業授權後登入。<br /><Link className="text-link" href="/request-quote">聯絡服務團隊</Link></Notice>;
 }
-export function homeFor(roles: string[]) { if (roles.some(role => role.startsWith("partner_"))) return "/partner"; if (roles.includes("portfolio_owner")) return "/admin/portfolio"; if (roles.some(r => ["pm", "engineer", "reviewer", "finance", "platform_admin"].includes(r))) return "/admin/overview"; if (roles.includes("customer_contact")) return "/dashboard"; if (roles.includes("campaign_manager")) return "/phishing/campaigns"; if (roles.includes("training_manager")) return "/training"; if (roles.includes("billing_manager")) return "/wallet"; if (roles.includes("customer_admin")) return "/organization"; return "/learn"; }
+export function homeFor(roles: string[]) { if (roles.some(role => role.startsWith("partner_"))) return "/partner"; if (roles.includes("portfolio_owner") && !roles.some(r => ["pm", "engineer", "reviewer", "finance"].includes(r))) return "/admin/portfolio"; if (roles.some(r => ["pm", "engineer", "reviewer", "finance", "platform_admin"].includes(r))) return "/admin/overview"; if (roles.includes("customer_contact")) return "/dashboard"; if (roles.includes("campaign_manager")) return "/phishing/campaigns"; if (roles.includes("training_manager")) return "/training"; if (roles.includes("billing_manager")) return "/wallet"; if (roles.includes("customer_admin")) return "/organization"; return "/learn"; }
 export function LoginPage() { const profiles = useResource("/auth/dev/profiles"); const { session, loading, refresh } = useSession(); const action = useMutation(); const router = useRouter(); return <section className="login-page"><div className="login-card"><Brand /><h1>登入您的工作空間</h1><p>企業工作、內部交付與個人學習，依實際身份授權進入。</p>{loading ? <Loading /> : session ? <div className="login-current"><Notice>目前登入：{session.user.name} · {session.tenant.name}</Notice><ButtonLink href={homeFor(session.roles)}>前往我的工作空間</ButtonLink><button className="button button-secondary section-gap" disabled={action.pending} onClick={async () => { if (await action.mutate("/auth/logout")) await refresh(); }}>登出並切換身份</button></div> : profiles.loading ? <Loading /> : profiles.error ? <ProductionLogin /> : <><Notice>本機開發登入 · 僅在後端開發模式開啟。下列身份使用合成資料，正式環境不提供角色切換。</Notice><div className="profile-grid">{items(profiles.data).map(p => <button className="profile-button" disabled={action.pending} key={p.key} onClick={async () => { const result = await action.mutate("/auth/dev/login", { profile_key: p.key }); if (result) { await refresh(); router.push(homeFor(p.roles)); } }}><strong>{p.label}</strong><small>{p.roles.join(" · ")}</small></button>)}</div></>}<MutationStatus action={{ ...action, result: null }} /><p className="form-help">登入不代表取得所有企業資料；每個專案與功能仍由後端重新授權。</p></div></section>; }
-export function WorkspacePage({ path }: { path: string }) { const { session, loading, error, refresh } = useSession(); const [navOpen, setNavOpen] = useState(false); const logout = useMutation(); const router = useRouter(); const internal = path.startsWith("admin"); const learner = path.startsWith("learn"); const fullPath = path === "assets" ? "/findings" : `/${path}`; const nav = internal ? internalNav : learner ? learnerNav : customerNav;
+export function WorkspacePage({ path }: { path: string }) {
+  const [view, setView] = useWorkspaceParam("view", "all"); const { session, loading, error, refresh } = useSession(); const [navOpen, setNavOpen] = useState(false); const logout = useMutation(); const router = useRouter(); const internal = path.startsWith("admin"); const learner = path.startsWith("learn"); const fullPath = path === "assets" ? "/findings" : `/${path}`; const nav = internal ? internalNav : learner ? learnerNav : customerNav;
+  useEffect(() => {
+    if (!navOpen || !window.matchMedia("(max-width:800px)").matches) return;
+    const opener = document.querySelector<HTMLButtonElement>(".mobile-sidebar-toggle");
+    const sidebar = document.querySelector<HTMLElement>(".sidebar");
+    const background = document.querySelector<HTMLElement>(".workspace-main");
+    if (background) background.inert = true;
+    sidebar?.setAttribute("role", "dialog"); sidebar?.setAttribute("aria-modal", "true"); sidebar?.setAttribute("aria-label", "工作選單");
+    const focusables = () => Array.from(sidebar?.querySelectorAll<HTMLElement>("a[href],button:not(:disabled),select") || []).filter(e => e.getClientRects().length);
+    focusables()[0]?.focus();
+    const handle = (event: KeyboardEvent) => {
+      if (event.key === "Escape") { event.preventDefault(); setNavOpen(false); }
+      if (event.key === "Tab") { const nodes = focusables(); const first = nodes[0], last = nodes[nodes.length - 1]; if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last?.focus(); } else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first?.focus(); } }
+    };
+    document.addEventListener("keydown", handle);
+    return () => { document.removeEventListener("keydown", handle); if (background) background.inert = false; sidebar?.removeAttribute("role"); sidebar?.removeAttribute("aria-modal"); sidebar?.removeAttribute("aria-label"); opener?.focus(); };
+  }, [navOpen]);
   if (loading) return <Loading />;
   if (error) return <ErrorState error={error} retry={refresh} />;
   if (!session) return <section className="login-page"><Card><div className="state-box"><LockKeyhole size={30} /><strong>請先登入您的工作空間</strong><span>資料需經身份與企業權限確認後才能載入。</span><ButtonLink href="/login">前往登入</ButtonLink></div></Card></section>;
   const bestMatch = [...nav].sort((a, b) => b.href.length - a.href.length).find(n => fullPath === n.href || fullPath.startsWith(`${n.href}/`));
   const permitted = bestMatch ? allowsNav(session.roles, bestMatch) : path === "onboarding" ? allows(session.roles, ["customer_admin"]) : false;
-  const visibleNav = nav.filter(n => allowsNav(session.roles, n) && (!session.delegated || !["/admin/portfolio", "/admin/integrations", "/admin/crm", "/admin/administration/lifecycle"].some(prefix => n.href.startsWith(prefix))));
-  return <div className="workspace">{navOpen && <button className="sidebar-overlay" aria-label="關閉側欄" onClick={() => setNavOpen(false)} />}<aside className={`sidebar ${navOpen ? "is-open" : ""}`}><div className="portal-workspace-brand">{session.partner_branding ? <strong>{session.partner_branding.branding?.company_name || session.partner_branding.name}</strong> : <Brand light />}</div><p className="sidebar-caption">{internal ? "INTERNAL WORKSPACE" : learner ? "MY LEARNING" : "CUSTOMER WORKSPACE"}</p><nav className="side-nav" aria-label="工作空間導覽">{visibleNav.map(n => { const Icon = n.icon; const active = bestMatch?.href === n.href; return <div key={n.href}>{n.group && <div className="nav-group">{n.group}</div>}<Link className={active ? "active" : ""} href={n.href} aria-current={active ? "page" : undefined} onClick={() => setNavOpen(false)}><Icon size={17} />{n.label}</Link></div>; })}</nav>{session.platform_admin && !session.delegated && <Link className="portal-sidebar-back" href="/admin/platform">平台組織與商家管理</Link>}<div className="sidebar-bottom"><ShieldCheck size={21} /><div><strong>您的資料，依權限守護。</strong>租戶隔離 · 操作留存</div></div></aside><div className="workspace-main"><header className="workspace-topbar"><div className="workspace-topbar-left"><button className="icon-button mobile-sidebar-toggle" aria-label="開啟工作選單" aria-expanded={navOpen} onClick={() => setNavOpen(!navOpen)}><Menu size={18} /></button><strong>{internal ? "內部作業" : learner ? "個人學習" : "企業工作空間"}</strong><span>/</span><span>{bestMatch?.label || "工作台"}</span></div><div className="workspace-topbar-right"><Link className="icon-button" aria-label="我的通知" href={internal ? "/admin/notifications" : learner ? "/learn/notifications" : "/notifications"}><Bell size={17} /></Link><span className="tenant-label"><Building2 size={14} />{session.tenant.name}</span><div className="user-meta"><div className="user-avatar">{session.user.name.slice(0, 1)}</div><span>{session.user.name}</span></div><button className="logout-button" disabled={logout.pending} onClick={async () => { if (!confirmFormNavigation()) return; if (await logout.mutate("/auth/logout")) { await refresh(); router.push("/login"); } }}><LogOut size={13} />登出</button></div></header>{session.delegated && <DelegationBar />}{session.development && <div className="development-banner"><AlertCircle size={13} /><span>本機開發環境 · 合成資料 · 正式寄送、付款與外部服務尚未啟用</span></div>}<main id="main-content" className="workspace-content">{permitted ? <WorkspaceContent path={path} /> : <Card><ErrorState error={new ApiError(403, "FORBIDDEN", "目前角色未獲授權使用此功能。請返回您的工作空間。") } /><div className="success-panel"><ButtonLink href={homeFor(session.roles)}>返回我的工作空間</ButtonLink></div></Card>}<footer className="workspace-footer"><span>{session.partner_branding?.branding?.footer || "KUANGUARD · 企業資安服務平台"}</span><span>時間顯示：Asia/Taipei · 權限依企業與角色</span></footer></main></div></div>;
+  const visibleNav = nav.filter(n => (!internal || path.startsWith("admin/portfolio") === n.href.startsWith("/admin/portfolio")) && allowsNav(session.roles, n) && (!session.delegated || !["/admin/portfolio", "/admin/integrations", "/admin/crm", "/admin/administration/lifecycle"].some(prefix => n.href.startsWith(prefix))));
+  const roleLabels: Record<string, string> = { sales: "業務", pm: "專案管理", engineer: "工程師", reviewer: "覆核者", finance: "財務", platform_admin: "平台管理", portfolio_owner: "營運管理" };
+  const roleView = session.roles.includes(view) || view === "sales" && session.roles.includes("pm") ? view : "all";
+  const groupFor = (href: string) => href.includes("overview") || href.includes("notifications") ? "我的工作" : /crm|quotes/.test(href) ? "客戶與業務" : /projects|dispatch|changes/.test(href) && !href.includes("costs") ? "專案與排程" : /billing|costs|phishing-operations/.test(href) ? "營運與帳務" : /integrations|audit|administration|portfolio/.test(href) ? "管理與設定" : "檢測與交付";
+  const groups = ["我的工作", "客戶與業務", "專案與排程", "檢測與交付", "營運與帳務", "管理與設定"];
+  const groupedNav = internal ? groups.flatMap(group => visibleNav.filter(n => groupFor(n.href) === group && (roleView === "all" || n.roles.includes(roleView === "sales" ? "pm" : roleView) || n.href === "/admin/overview")).map((n, i) => ({ ...n, group: i === 0 ? group : undefined }))) : visibleNav;
+  return <div className="workspace">{navOpen && <button className="sidebar-overlay" aria-label="關閉側欄" onClick={() => setNavOpen(false)} />}<aside className={`sidebar ${navOpen ? "is-open" : ""}`}><div className="portal-workspace-brand">{session.partner_branding ? <strong>{session.partner_branding.branding?.company_name || session.partner_branding.name}</strong> : <Brand light />}</div><p className="sidebar-caption">{internal ? "INTERNAL WORKSPACE" : learner ? "MY LEARNING" : "CUSTOMER WORKSPACE"}</p><div className="workspace-view">{internal && <label>工作視角<select aria-label="工作視角" value={roleView} onChange={e => setView(e.target.value)}><option value="all">所有已授權工作</option>{[...session.roles, ...(session.roles.includes("pm") ? ["sales"] : [])].filter(r => roleLabels[r]).map(r => <option key={r} value={r}>{roleLabels[r]}</option>)}</select><small>僅調整導覽，不變更權限</small></label>}</div>{internal && <WorkspaceShortcuts key={`${session.tenant.id}:${session.user.id}:${roleView}`} scope={`${session.tenant.id}:${session.user.id}:${session.delegated}:${roleView}`} current={bestMatch?.href} destinations={groupedNav} />}<nav className="side-nav" aria-label="工作空間導覽">{groupedNav.map(n => { const Icon = n.icon; const active = bestMatch?.href === n.href; return <div key={n.href}>{n.group && <div className="nav-group">{n.group}</div>}<Link className={active ? "active" : ""} href={internal && roleView !== "all" ? `${n.href}?view=${roleView}` : n.href} aria-current={active ? "page" : undefined} onClick={() => setNavOpen(false)}><Icon size={17} />{n.label}</Link></div>; })}</nav>{session.platform_admin && !session.delegated && <Link className="portal-sidebar-back" href="/admin/platform">切換平台管理情境</Link>}{internal && session.roles.includes("portfolio_owner") && <Link className="portal-sidebar-back" href={path.startsWith("admin/portfolio") ? "/admin/overview" : "/admin/portfolio"}>{path.startsWith("admin/portfolio") ? "返回資安工作台" : "切換公司營運情境"}</Link>}<div className="sidebar-bottom"><ShieldCheck size={21} /><div><strong>您的資料，依權限守護。</strong>租戶隔離 · 操作留存</div></div></aside><div className="workspace-main"><header className="workspace-topbar"><div className="workspace-topbar-left"><button className="icon-button mobile-sidebar-toggle" aria-label="開啟工作選單" aria-expanded={navOpen} onClick={() => setNavOpen(!navOpen)}><Menu size={18} /></button><strong>{internal ? "內部作業" : learner ? "個人學習" : "企業工作空間"}</strong><span>/</span><span>{bestMatch?.label || "工作台"}</span></div><div className="workspace-topbar-right"><Link className="icon-button" aria-label="我的通知" href={internal ? "/admin/notifications" : learner ? "/learn/notifications" : "/notifications"}><Bell size={17} /></Link><span className="tenant-label"><Building2 size={14} />{session.tenant.name}</span><div className="user-meta"><div className="user-avatar">{session.user.name.slice(0, 1)}</div><span>{session.user.name}</span></div><button className="logout-button" disabled={logout.pending} onClick={async () => { if (!confirmFormNavigation()) return; if (await logout.mutate("/auth/logout")) { await refresh(); router.push("/login"); } }}><LogOut size={13} />登出</button></div></header>{session.delegated && <DelegationBar />}{session.development && <div className="development-banner"><AlertCircle size={13} /><span>本機開發環境 · 合成資料 · 正式寄送、付款與外部服務尚未啟用</span></div>}<main id="main-content" className="workspace-content"><WorkspaceFormState key={`forms:${session.tenant.id}:${session.user.id}:${session.delegated}`} /><WorkspaceContext key={`${session.tenant.id}:${session.user.id}:${session.delegated}`} internal={internal} learner={learner} />{permitted ? <WorkspaceContent key={`${session.tenant.id}:${session.user.id}:${session.delegated}:${path}`} path={path} /> : <Card><ErrorState error={new ApiError(403, "FORBIDDEN", "目前角色未獲授權使用此功能。請返回您的工作空間。") } /><div className="success-panel"><ButtonLink href={homeFor(session.roles)}>返回我的工作空間</ButtonLink></div></Card>}<footer className="workspace-footer"><span>{session.partner_branding?.branding?.footer || "KUANGUARD · 企業資安服務平台"}</span><span>時間顯示：Asia/Taipei · 權限依企業與角色</span></footer></main></div></div>;
 }
 function WorkspaceContent({ path }: { path: string }) {
-  if (path === "dashboard") return <Dashboard />;
+  if (path === "dashboard") return <CustomerLanding />;
   if (path === "projects") return <Projects />;
   if (path.startsWith("projects/")) return <ProjectDetail id={path.split("/")[1]} initialTab={path.endsWith("/changes") ? "變更申請" : undefined} />;
   if (path === "calendar") return <CalendarPage />;
-  if (path === "findings" || path === "assets") return <ListPage title="檢測結果與改善" description="僅顯示已發布版本。未知或未檢測範圍不表示安全，修補回覆仍需技術驗證。" endpoint="/customer/findings" columns={findingColumns} />;
+  if (path === "findings" || path === "assets") return <><PageHeading title="檢測結果與改善" description="僅顯示已發布版本，客戶回覆仍需技術驗證。" /><FindingsWorkspace customer title="檢測結果與改善" /></>;
   if (path.startsWith("findings/")) return <FindingDetail id={path.split("/")[1]} />;
   if (path === "reports") return <ListPage title="正式報告" description="核定資料快照生成的正式版本；每次下載重新確認授權並留下紀錄。" endpoint="/customer/reports" columns={reportColumns} />;
   if (path === "wallet") return <WalletPage />;
@@ -120,9 +153,11 @@ function WorkspaceContent({ path }: { path: string }) {
   if (path.startsWith("learn/courses/")) return <LearnerCourse id={path.split("/")[2]} />;
   if (path.startsWith("learn/certificates/")) return <Certificate id={path.split("/")[2]} />;
   if (path.startsWith("admin/portfolio")) return <PortfolioPage section={path.split("/")[2]} />;
-  if (path === "admin/overview") return <InternalOverview />;
+  if (path === "admin/overview") return <RoleWorkbench />;
   if (path.startsWith("admin/projects")) return <InternalProjects id={path.split("/")[2]} />;
   if (path === "admin/imports") return <ImportsPage />;
+  if (path === "admin/endpoint-health") return <EndpointHealthWorkbench />;
+  if (path === "admin/hostcheck") return <HostCheckWorkbench />;
   if (path === "admin/review") return <ReviewPage />;
   if (["admin/shc", "admin/pt", "admin/source"].includes(path)) return <ReviewPage service={{ "admin/shc": "SHC", "admin/pt": "PT", "admin/source": "SOURCE" }[path]} />;
   if (path === "admin/retests") return <RetestsPage />;
@@ -132,7 +167,7 @@ function WorkspaceContent({ path }: { path: string }) {
   if (path === "admin/training") return <TrainingLicenses internal />;
   if (path === "admin/administration/lifecycle") return <InternalLifecycle />;
   if (path === "admin/integrations") return <IntegrationsPage />;
-  if (path === "admin/crm") return <ListPage title="詢價需求" description="官網表單送入的實際需求紀錄，供 PM 評估與建立報價。" endpoint="/internal/leads" columns={[{ key: "company", title: "公司" }, { key: "contact_name", title: "窗口" }, { key: "email", title: "聯絡信箱" }, { key: "services", title: "服務", render: r => (r.services || []).map(serviceName).join("、") }, { key: "scope", title: "需求範圍", render: r => <p>{r.scope}</p> }, { key: "status", title: "狀態", render: r => <Status value={r.status} /> }]} />;
+  if (path === "admin/crm" || path.startsWith("admin/crm/")) return <CrmWorkspace leadId={path.split("/")[2]} />;
   if (path === "admin/dispatch") return <DispatchPage />;
   if (path === "admin/billing") return <FinancePage />;
   if (path === "admin/billing/project-costs") return <ProjectCostsPage />;
@@ -144,3 +179,5 @@ function WorkspaceContent({ path }: { path: string }) {
 }
 
 function DelegationBar() { const action = useMutation(); const { refresh, session } = useSession(); const router = useRouter(); return <div className="portal-delegation-bar"><span>目前服務客戶：{session?.tenant.name} · 個人授權與專案限制仍生效</span><button className="button button-secondary" disabled={action.pending} onClick={async () => { if (!confirmFormNavigation()) return; if (await action.mutate("/partner/return")) { await refresh(); router.push("/partner"); } }}>返回合作夥伴工作台</button><MutationStatus action={{ ...action, result: null }} /></div>; }
+
+function CustomerLanding() { const { session } = useSession(); return session?.roles.includes("customer_contact") ? <RoleWorkbench audience="customer" /> : <Dashboard />; }

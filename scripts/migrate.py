@@ -15,6 +15,46 @@ from kuanguard.execution_models import EXECUTION_TABLES  # noqa: E402
 from kuanguard.partner_models import PARTNER_TABLES, IMMUTABLE_PARTNER_TABLES  # noqa: E402
 
 
+def upgrade_report_templates(conn):
+    """0012 only; callable for an existing local installation without replaying setup/catalog."""
+    revision = "0012_report_templates"
+    if conn.execute(text("SELECT version FROM schema_revisions WHERE version=:v"), {"v": revision}).first():
+        return
+    for table in (m.report_template_versions, m.report_template_policies):
+        table.create(conn, checkfirst=True)
+        name = table.name
+        if conn.dialect.name == "postgresql":
+            conn.exec_driver_sql(f'ALTER TABLE "{name}" ENABLE ROW LEVEL SECURITY')
+            conn.exec_driver_sql(f'ALTER TABLE "{name}" FORCE ROW LEVEL SECURITY')
+            if not conn.execute(text("SELECT 1 FROM pg_policies WHERE schemaname=current_schema() AND tablename=:name AND policyname='tenant_isolation'"), {"name": name}).first():
+                conn.exec_driver_sql(f'''CREATE POLICY tenant_isolation ON "{name}"
+                    USING (tenant_id = current_setting('app.tenant_id', true))
+                    WITH CHECK (tenant_id = current_setting('app.tenant_id', true))''')
+            conn.exec_driver_sql(f'CREATE TRIGGER immutable_record BEFORE UPDATE OR DELETE ON "{name}" FOR EACH ROW EXECUTE FUNCTION deny_immutable_change()')
+        elif conn.dialect.name == "sqlite":
+            for action in ("UPDATE", "DELETE"):
+                conn.exec_driver_sql(f'''CREATE TRIGGER "immutable_{name}_{action}" BEFORE {action} ON "{name}"
+                    BEGIN SELECT RAISE(ABORT, 'immutable report template'); END''')
+    conn.execute(text("INSERT INTO schema_revisions(version) VALUES (:v)"), {"v": revision})
+
+
+def upgrade_endpoint_upload(conn):
+    """0013: preserve existing exchanges and add scoped machine capabilities."""
+    revision = "0013_endpoint_upload"
+    if conn.execute(text("SELECT version FROM schema_revisions WHERE version=:v"), {"v": revision}).first():
+        return
+    for table in (m.endpoint_upload_grants, m.endpoint_upload_receipts):
+        table.create(conn, checkfirst=True)
+        if conn.dialect.name == "postgresql":
+            conn.exec_driver_sql(f'ALTER TABLE "{table.name}" ENABLE ROW LEVEL SECURITY')
+            conn.exec_driver_sql(f'ALTER TABLE "{table.name}" FORCE ROW LEVEL SECURITY')
+            if not conn.execute(text("SELECT 1 FROM pg_policies WHERE schemaname=current_schema() AND tablename=:name AND policyname=\'tenant_isolation\'"), {"name": table.name}).first():
+                conn.exec_driver_sql(f'''CREATE POLICY tenant_isolation ON "{table.name}"
+                    USING (tenant_id = current_setting('app.tenant_id', true))
+                    WITH CHECK (tenant_id = current_setting('app.tenant_id', true))''')
+    conn.execute(text("INSERT INTO schema_revisions(version) VALUES (:v)"), {"v": revision})
+
+
 def migrate():
     url = os.environ.get("MIGRATION_DATABASE_URL", os.environ.get("DATABASE_URL", "sqlite:///.local/kuanguard.db"))
     db = create_engine(url)
@@ -138,6 +178,9 @@ def migrate():
                 for table in IMMUTABLE_PARTNER_TABLES:
                     conn.exec_driver_sql(f'CREATE TRIGGER immutable_record BEFORE UPDATE OR DELETE ON "{table.name}" FOR EACH ROW EXECUTE FUNCTION deny_immutable_change()')
             conn.execute(text("INSERT INTO schema_revisions(version) VALUES ('0011_20260910_partner_platform')"))
+        upgrade_report_templates(conn)
+        upgrade_endpoint_upload(conn)
+        upgrade_endpoint_deployments(conn)
         from kuanguard.partner_setup import install_catalog
         install_catalog(conn)
         if conn.dialect.name == "postgresql":
@@ -156,6 +199,11 @@ def migrate():
             conn.exec_driver_sql("REVOKE ALL ON schema_revisions FROM kuanguard")
             conn.exec_driver_sql("REVOKE ALL ON erasure_receipts FROM kuanguard")
             conn.exec_driver_sql("REVOKE UPDATE, DELETE ON partner_commission_records, credit_allocations, audit_contexts FROM kuanguard")
+            conn.exec_driver_sql("REVOKE UPDATE, DELETE ON report_template_versions, report_template_policies FROM kuanguard")
+            conn.exec_driver_sql("REVOKE DELETE ON endpoint_upload_grants FROM kuanguard")
+            conn.exec_driver_sql("REVOKE UPDATE, DELETE ON endpoint_upload_receipts FROM kuanguard")
+            conn.exec_driver_sql("REVOKE DELETE ON endpoint_deployments FROM kuanguard")
+            conn.exec_driver_sql("REVOKE UPDATE, DELETE ON endpoint_deployment_grants FROM kuanguard")
         print("Versioned schema updates applied/preserved; application role is not database owner")
     # Immutable schema receipt; future schema edits require a new numbered migration.
     out = ROOT / "backend" / "migrations"
@@ -166,6 +214,23 @@ def migrate():
     if not receipt.exists():
         receipt.write_text(schema, encoding="utf-8")
     db.dispose()
+
+
+def upgrade_endpoint_deployments(conn):
+    """0014: additive tenant-scoped download requests and device grant history."""
+    revision = "0014_endpoint_deployments"
+    if conn.execute(text("SELECT version FROM schema_revisions WHERE version=:v"), {"v": revision}).first():
+        return
+    for table in (m.endpoint_deployments, m.endpoint_deployment_grants):
+        table.create(conn, checkfirst=True)
+        if conn.dialect.name == "postgresql":
+            conn.exec_driver_sql(f'ALTER TABLE "{table.name}" ENABLE ROW LEVEL SECURITY')
+            conn.exec_driver_sql(f'ALTER TABLE "{table.name}" FORCE ROW LEVEL SECURITY')
+            if not conn.execute(text("SELECT 1 FROM pg_policies WHERE schemaname=current_schema() AND tablename=:name AND policyname='tenant_isolation'"), {"name": table.name}).first():
+                conn.exec_driver_sql(f'''CREATE POLICY tenant_isolation ON "{table.name}"
+                    USING (tenant_id = current_setting('app.tenant_id', true))
+                    WITH CHECK (tenant_id = current_setting('app.tenant_id', true))''')
+    conn.execute(text("INSERT INTO schema_revisions(version) VALUES (:v)"), {"v": revision})
 
 
 if __name__ == "__main__":

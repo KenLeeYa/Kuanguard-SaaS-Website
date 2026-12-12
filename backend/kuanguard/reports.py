@@ -20,7 +20,7 @@ from xml.sax.saxutils import escape
 
 from .parsers import SEVERITIES
 
-REPORT_VERSION = "kuanguard-reports/1.0.0"
+REPORT_VERSION = "kuanguard-reports/1.1.0"
 RISK_LEVELS = SEVERITIES[:4]
 LEVEL_ZH = {"Critical": "嚴重", "High": "高", "Medium": "中", "Low": "低", "Informational": "資訊", "Unknown": "未知"}
 STATUS_ZH = {"completed": "已完成", "not_tested": "未檢測", "failed": "失敗", "insufficient": "證據不足",
@@ -215,11 +215,12 @@ def _safe_cell(value):
 
 def _csv_rows(snapshot):
     headers = ["snapshot_id", "report_version", "service", "occurrence_id", "source_id", "asset", "severity", "title", "description",
-               "solution", "port", "location", "check_status", "evidence", "source_hash", "synthetic", "disclosure", "rule_id", "line", "column", "source_fingerprint"]
+               "solution", "port", "location", "check_status", "evidence", "source_hash", "synthetic", "disclosure", "rule_id", "line", "column", "source_fingerprint", "source_variants"]
     rows = [[snapshot["snapshot_id"], snapshot["report_version"], snapshot["service_code"], f["occurrence_id"], f["source_id"], f["asset"],
              f["severity"], f["title"], f["description"], f["solution"], f.get("port"), f.get("location"), f.get("check_status"),
              f.get("evidence"), snapshot["source_hash"], snapshot["synthetic"], DISCLOSURE if snapshot["synthetic"] else "",
-             f.get("rule_id"), f.get("line"), f.get("column"), f.get("source_fingerprint")] for f in snapshot["findings"]]
+             f.get("rule_id"), f.get("line"), f.get("column"), f.get("source_fingerprint"),
+             json.dumps(f.get("source_variants", []), ensure_ascii=False)] for f in snapshot["findings"]]
     return headers, rows
 
 
@@ -255,7 +256,7 @@ def _write_xlsx(snapshot, path):
     headers, rows = _csv_rows(snapshot)
     data.append(headers)
     for row in rows:
-        data.append([_safe_cell(value) for value in row])
+        data.append([_safe_cell(value) if len(_safe_cell(value)) <= 32767 else "完整欄位超過 Excel 單格上限，請依 occurrence_id 查閱 all.csv。" for value in row])
     scope = book.create_sheet("Coverage")
     scope.append(["asset", "status", "planned", "Critical", "High", "Medium", "Low", "total"])
     for row in snapshot["statistics"]["assets"]:
