@@ -2,8 +2,6 @@ import io
 import json
 import logging
 
-import pytest
-
 from kuanguard import observability as obs
 
 
