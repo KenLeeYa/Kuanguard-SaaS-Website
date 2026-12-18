@@ -2,6 +2,7 @@ from datetime import timedelta
 import base64
 import hashlib
 import logging
+import time
 import secrets
 from urllib.parse import urlencode
 from uuid import uuid4
@@ -42,6 +43,9 @@ from .endpoint_deployments import router as endpoint_deployments_router
 from .rate_limits import rate_limit as rate_limit
 from .security import Context, context, create_session, digest, fail, idempotent, owned, paged
 from .seed import PROFILES, fixed
+from .observability import configure_logging, log_event, reset_request_id, sanitize_url, set_request_id, valid_request_id
+
+configure_logging()
 
 app = FastAPI(title="KUANGUARD API", version="0.1.1", description="Private security service platform. Development providers explicitly labeled; production release gate closed.")
 app.include_router(project_router)
@@ -79,7 +83,9 @@ def error_response(request, status, detail):
 
 @app.middleware("http")
 async def boundary(request: Request, call_next):
-    request.state.trace_id = str(uuid4())
+    started = time.perf_counter()
+    request.state.trace_id = valid_request_id(request.headers.get("x-request-id")) or str(uuid4())
+    token = set_request_id(request.state.trace_id)
     try:
         from .portal_proxy import restore_portal_host
         restore_portal_host(request)
@@ -122,6 +128,25 @@ async def boundary(request: Request, call_next):
             response.headers["Access-Control-Allow-Headers"] = "Content-Type, X-CSRF-Token, Idempotency-Key"
     except HTTPException as exc:
         response = error_response(request, exc.status_code, exc.detail)
+        code = exc.detail.get("code") if isinstance(exc.detail, dict) else None
+        # Expected business rejections are warn, not error (schema section 3).
+        log_event(logging.WARNING if exc.status_code < 500 else logging.ERROR,
+                  "http_rejected", "request rejected", error_code=code,
+                  duration_ms=(time.perf_counter() - started) * 1000,
+                  meta={"method": request.method, "status": exc.status_code,
+                        **sanitize_url(str(request.url))})
+    except Exception:
+        # Preserve original propagation: the exception handler logs and
+        # returns the 500; do not swallow here.
+        reset_request_id(token)
+        raise
+    else:
+        if request.url.path != "/health":
+            log_event(logging.INFO, "http_request", "request completed",
+                      duration_ms=(time.perf_counter() - started) * 1000,
+                      meta={"method": request.method, "status": response.status_code,
+                            **sanitize_url(str(request.url))})
+    reset_request_id(token)
     response.headers["X-Request-ID"] = request.state.trace_id
     response.headers["Cache-Control"] = "private, no-store"
     response.headers["Vary"] = "Cookie, Origin, Host"
@@ -154,7 +179,8 @@ async def integrity_error(request, exc):
 
 @app.exception_handler(Exception)
 async def unexpected_error(request, exc):
-    logging.getLogger("kuanguard").error("trace=%s error_type=%s", request.state.trace_id, type(exc).__name__)
+    log_event(logging.ERROR, "unexpected_error", "unhandled exception",
+              error_code="INTERNAL_ERROR", exc_info=(type(exc), exc, exc.__traceback__))
     return error_response(request, 500, {"code": "INTERNAL_ERROR", "message": "處理未完成，請保留追查編號並稍後重試。"})
 
 
