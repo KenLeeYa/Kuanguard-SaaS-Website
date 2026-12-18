@@ -15,6 +15,15 @@ from .db import add, all_rows, aware, change, one, set_tenant
 from .security import digest, fail
 
 
+# SQLite has no DISABLE TRIGGER; the reviewed report-template immutability triggers
+# (scripts/migrate.py 0012) are dropped and recreated inside the erasure transaction.
+# Fixed allowlist only: unknown triggers are never intercepted.
+SQLITE_ERASURE_TRIGGERS = tuple(
+    f"immutable_{table}_{action}"
+    for table in ("report_template_versions", "report_template_policies")
+    for action in ("UPDATE", "DELETE"))
+
+
 def canonical(value):
     return json.dumps(jsonable_encoder(value), ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode()
 
@@ -211,6 +220,15 @@ def execute_erasure(db, manifest, confirmed_digest):
             for table in (p.session_contexts, p.portal_oidc_links, m.oidc_states):
                 conn.execute(table.delete().where(table.c.id.in_([row["id"] for row in sidecars[table.name]])))
             tables = tenant_tables(conn)
+            dropped_triggers = []
+            if conn.dialect.name == "sqlite":
+                placeholders = ", ".join(f":trigger_{index}" for index in range(len(SQLITE_ERASURE_TRIGGERS)))
+                params = {f"trigger_{index}": name for index, name in enumerate(SQLITE_ERASURE_TRIGGERS)}
+                dropped_triggers = conn.execute(text(
+                    f"SELECT name, sql FROM sqlite_master WHERE type='trigger' AND name IN ({placeholders})"),
+                    params).all()
+                for name, _sql in dropped_triggers:
+                    conn.exec_driver_sql(f'DROP TRIGGER "{name}"')
             for table in reversed(tables):
                 # Only the reviewed immutable triggers on this table are disabled, inside this transaction.
                 if conn.dialect.name == "postgresql":
@@ -220,6 +238,8 @@ def execute_erasure(db, manifest, confirmed_digest):
                 conn.execute(table.delete().where(table.c.tenant_id == tenant))
                 if conn.dialect.name == "postgresql" and triggers:
                     conn.exec_driver_sql(f'ALTER TABLE "{table.name}" ENABLE TRIGGER immutable_record')
+            for _name, sql in dropped_triggers:
+                conn.exec_driver_sql(sql)
             conn.execute(m.inbox.delete().where(m.inbox.c.order_id.in_(order_ids)))
             for user_id in user_ids:
                 conn.execute(select(m.users.c.id).where(m.users.c.id == user_id).with_for_update())
