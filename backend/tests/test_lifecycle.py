@@ -205,3 +205,90 @@ def test_erasure_resume_after_object_failure_uses_receipt_without_redeleting_db(
     monkeypatch.setattr(Path, "unlink", original)
     assert execute_erasure(platform["engine"], manifest, digest(canonical(manifest)))["status"] == "erased"
     assert object_inventory(tenant) == []
+
+
+SQLITE_TEMPLATE_TRIGGERS = {f"immutable_{table}_{action}"
+                            for table in ("report_template_versions", "report_template_policies")
+                            for action in ("UPDATE", "DELETE")}
+
+
+def install_template_triggers(platform):
+    import importlib.util
+    from sqlalchemy import text
+    spec = importlib.util.spec_from_file_location(
+        "template_migration", Path(__file__).resolve().parents[2] / "scripts/migrate.py")
+    migration = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(migration)
+    with platform["engine"].begin() as conn:
+        conn.execute(text("CREATE TABLE IF NOT EXISTS schema_revisions(version TEXT PRIMARY KEY)"))
+        migration.upgrade_report_templates(conn)
+
+
+def add_template_rows(conn, tenant, user_id, suffix):
+    version = add(conn, m.report_template_versions, tenant, family_key=f"family-{suffix}", version=1,
+                  issuer_key="issuer", publisher="Synthetic", name="Template", service_code="VA",
+                  filename="template.docx", content_base64="c3ludGhldGlj", sha256="0" * 64,
+                  fields=[], created_by=user_id)
+    policy = add(conn, m.report_template_policies, tenant, scope_key=f"scope-{suffix}", revision=1,
+                 issuer_key="issuer", service_code="VA", template_version_id=version["id"],
+                 created_by=user_id)
+    return version, policy
+
+
+def template_trigger_names(conn):
+    from sqlalchemy import text
+    return {row[0] for row in conn.execute(
+        text("SELECT name FROM sqlite_master WHERE type='trigger'"))} & SQLITE_TEMPLATE_TRIGGERS
+
+
+def test_sqlite_erasure_with_immutable_template_triggers(platform):
+    from sqlalchemy.exc import IntegrityError
+    install_template_triggers(platform)
+    tenant, user, request, path, _ = isolated_erasure(platform)
+    other = fixed("tenant-a")
+    with platform["engine"].begin() as conn:
+        add_template_rows(conn, tenant, user["id"], "target")
+        kept_version, kept_policy = add_template_rows(conn, other, fixed("owner-a"), "other")
+        assert template_trigger_names(conn) == SQLITE_TEMPLATE_TRIGGERS
+        manifest = erasure_manifest(conn, tenant, request["id"])
+    result = execute_erasure(platform["engine"], manifest, digest(canonical(manifest)))
+    assert result["status"] == "erased" and not path.exists()
+    assert execute_erasure(platform["engine"], manifest, digest(canonical(manifest))) == result
+    with platform["engine"].begin() as conn:
+        assert all_rows(conn, m.report_template_versions, tenant) == []
+        assert all_rows(conn, m.report_template_policies, tenant) == []
+        assert [row["id"] for row in all_rows(conn, m.report_template_versions, other)] == [kept_version["id"]]
+        assert [row["id"] for row in all_rows(conn, m.report_template_policies, other)] == [kept_policy["id"]]
+        assert template_trigger_names(conn) == SQLITE_TEMPLATE_TRIGGERS
+    # Restored triggers still reject ordinary mutation of the surviving tenant's rows.
+    for operation in (m.report_template_versions.update().values(publisher="Overwrite"),
+                      m.report_template_versions.delete(),
+                      m.report_template_policies.update().values(revision=2),
+                      m.report_template_policies.delete()):
+        table = operation.table
+        row_id = kept_version["id"] if table is m.report_template_versions else kept_policy["id"]
+        with pytest.raises(IntegrityError), platform["engine"].begin() as conn:
+            conn.execute(operation.where(table.c.id == row_id))
+
+
+def test_sqlite_erasure_failure_rolls_back_template_trigger_drop(platform):
+    from sqlalchemy import text
+    from sqlalchemy.exc import IntegrityError
+    install_template_triggers(platform)
+    tenant, user, request, path, _ = isolated_erasure(platform)
+    with platform["engine"].begin() as conn:
+        version, policy = add_template_rows(conn, tenant, user["id"], "rollback")
+        manifest = erasure_manifest(conn, tenant, request["id"])
+        # An unknown trigger is never intercepted; its failure must roll back the whole
+        # transaction, including the allowlisted trigger drops and any completed deletes.
+        conn.execute(text("""CREATE TRIGGER synthetic_erasure_blocker BEFORE DELETE ON notifications
+                             BEGIN SELECT RAISE(ABORT, 'synthetic blocker'); END"""))
+    with pytest.raises(IntegrityError, match="synthetic blocker"):
+        execute_erasure(platform["engine"], manifest, digest(canonical(manifest)))
+    assert path.exists()
+    with platform["engine"].begin() as conn:
+        assert [row["id"] for row in all_rows(conn, m.report_template_versions, tenant)] == [version["id"]]
+        assert [row["id"] for row in all_rows(conn, m.report_template_policies, tenant)] == [policy["id"]]
+        assert len(all_rows(conn, m.notifications, tenant)) == 1
+        assert template_trigger_names(conn) == SQLITE_TEMPLATE_TRIGGERS
+        assert one(conn, m.tenants, None, m.tenants.c.id == tenant)["status"] == "offboarding"
