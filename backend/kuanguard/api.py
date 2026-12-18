@@ -135,12 +135,11 @@ async def boundary(request: Request, call_next):
                   duration_ms=(time.perf_counter() - started) * 1000,
                   meta={"method": request.method, "status": exc.status_code,
                         **sanitize_url(str(request.url))})
-    except Exception as exc:  # keep X-Request-ID/security headers on 500s too
-        log_event(logging.ERROR, "unexpected_error", "unhandled exception",
-                  error_code="INTERNAL_ERROR",
-                  duration_ms=(time.perf_counter() - started) * 1000,
-                  exc_info=(type(exc), exc, exc.__traceback__))
-        response = error_response(request, 500, {"code": "INTERNAL_ERROR", "message": "處理未完成，請保留追查編號並稍後重試。"})
+    except Exception:
+        # Preserve original propagation: the exception handler logs and
+        # returns the 500; do not swallow here.
+        reset_request_id(token)
+        raise
     else:
         if request.url.path != "/health":
             log_event(logging.INFO, "http_request", "request completed",
