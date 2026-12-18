@@ -44,7 +44,7 @@ test("an error retry inside a form cannot submit that form", () => {
   const require = createRequire(import.meta.url);
   const source = fs.readFileSync(new URL("../src/components/ui.tsx", import.meta.url), "utf8");
   const js = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.ReactJSX } }).outputText;
-  const sandbox = { exports: {}, require: name => name === "@/lib/api" ? { ApiError: class extends Error {} } : name === "./guarded-link" ? { default: "a" } : require(name) };
+  const sandbox = { exports: {}, require: name => name === "@/lib/api" ? { ApiError: class extends Error {} } : name === "@/lib/check-status" ? { checkStatusLabel: () => null } : name === "./guarded-link" ? { default: "a" } : require(name) };
   vm.runInNewContext(js, sandbox);
   const html = renderToStaticMarkup(createElement("form", null, createElement(sandbox.exports.ErrorState, { error: new Error("source offline"), retry: () => {} })));
   const button = html.match(/<button\b[^>]*>/)?.[0];
