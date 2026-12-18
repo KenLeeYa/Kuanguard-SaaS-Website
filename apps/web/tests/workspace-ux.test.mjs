@@ -65,3 +65,27 @@ test('shared form status does not turn a successful read-only preview into a per
   state = { ...state, dirty: 0, conflict: 1 };
   assert.match(message(), /版本衝突/);
 });
+
+test('SHC check status labels cover all five outcomes and never label other services', () => {
+  const context = { exports: {} };
+  const source = fs.readFileSync(new URL('../src/lib/check-status.ts', import.meta.url), 'utf8');
+  vm.runInNewContext(ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS } }).outputText, context);
+  const { checkStatusLabel } = context.exports;
+  assert.equal(checkStatusLabel('SHC', 'passed'), '檢核通過');
+  assert.equal(checkStatusLabel('SHC', 'failed'), '檢核失敗');
+  assert.equal(checkStatusLabel('SHC', 'not_applicable'), '不適用');
+  assert.equal(checkStatusLabel('SHC', 'not_tested'), '未檢測');
+  assert.equal(checkStatusLabel('SHC', 'insufficient'), '證據不足');
+  assert.equal(checkStatusLabel('SHC', ''), '狀態待確認');
+  assert.equal(checkStatusLabel('VA', 'failed'), null);
+  assert.equal(checkStatusLabel('WVA', 'passed'), null);
+  const workspace = fs.readFileSync(new URL('../src/components/findings-workspace.tsx', import.meta.url), 'utf8');
+  assert.match(workspace, /key: "check_status", title: "檢核狀態"/);
+  assert.match(workspace, /column:\$\{key\}/);
+  assert.match(workspace, /selected\.service_code === "SHC"/);
+  const customer = fs.readFileSync(new URL('../src/components/customer.tsx', import.meta.url), 'utf8');
+  assert.match(customer, /key: "check_status", title: "檢核狀態"/);
+  assert.match(customer, /f\.service_code === "SHC"/);
+  const ui = fs.readFileSync(new URL('../src/components/ui.tsx', import.meta.url), 'utf8');
+  assert.match(ui, /not_applicable: "不適用"/);
+});

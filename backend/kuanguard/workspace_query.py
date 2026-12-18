@@ -38,13 +38,20 @@ def finding_view(rows, search, page, page_size, view, severity=None, service_cod
                             and (not service_code or r.get("service_code") == service_code)
                             and (asset is None or r.get("asset") == asset)], fields)
     def types(records):
-        return len({(r.get("service_code"), r.get("rule_id") or r.get("title")) for r in records})
-    totals = {"total_instances": len(rows), "total_types": types(rows), "total_assets": len({r.get("asset") for r in rows})}
+        # Canonical finding-type identity is the parser source identifier within its
+        # service; display titles are neither stable nor unique across rules.
+        return len({(r.get("service_code"), r.get("source_id")) for r in records if r.get("source_id")})
+    def untyped(records):
+        return sum(1 for r in records if not r.get("source_id"))
+    totals = {"total_instances": len(rows), "total_types": types(rows),
+              "untyped_instances": untyped(rows),
+              "total_assets": len({r.get("asset") for r in rows})}
     if view == "assets":
         grouped = {}
         for row in rows:
             grouped.setdefault(row.get("asset") or "未標示資產", []).append(row)
         rows = [{"id": name, "asset": name, "instance_count": len(records), "type_count": types(records),
+                 "untyped_instances": untyped(records),
                  "severity": max((r.get("severity") or "Unknown" for r in records), key=lambda v: severities.index(v) if v in severities else 0),
                  "statuses": sorted({r.get("status") or "unknown" for r in records}),
                  "services": sorted({r.get("service_code") or "unknown" for r in records})}
